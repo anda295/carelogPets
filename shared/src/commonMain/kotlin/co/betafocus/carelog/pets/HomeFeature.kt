@@ -1,0 +1,437 @@
+package co.betafocus.carelog.pets
+
+import kotlin.time.Clock
+
+data class HomePetUi(
+    val name: String,
+    val subtitle: String,
+    val weightLabel: String,
+    val photoPath: String
+)
+
+data class SmartSummaryUi(
+    val greeting: String,
+    val title: String,
+    val bullets: List<SmartSummaryBulletUi>,
+    val footer: String?
+)
+
+enum class SummaryIcon {
+    CHECK,
+    CALENDAR,
+    APPETITE,
+    WARNING,
+    MEDICATION,
+    NOTE
+}
+
+data class SmartSummaryBulletUi(
+    val icon: SummaryIcon,
+    val text: String
+)
+
+data class TodayHealthUi(
+    val medicationCount: Int,
+    val appetiteLabel: String?,
+    val stoolLabel: String?,
+    val vomitingLabel: String?
+)
+
+data class NextMedicationUi(
+    val medicationName: String,
+    val dose: String,
+    val dueAtLabel: String,
+    val reminderId: String,
+    val sourceMedicationEntryId: String?
+)
+
+data class EpisodeUi(
+    val id: String,
+    val title: String,
+    val startedAtLabel: String,
+    val dayLabel: String,
+    val statusLabel: String
+)
+
+data class EntryUi(
+    val id: String,
+    val timeLabel: String,
+    val title: String,
+    val subtitle: String,
+    val type: CareRecordType
+)
+
+data class HomeViewState(
+    val selectedPet: HomePetUi?,
+    val smartSummary: SmartSummaryUi,
+    val todayHealth: TodayHealthUi,
+    val nextMedication: NextMedicationUi?,
+    val activeEpisode: EpisodeUi?,
+    val recentEntries: List<EntryUi>,
+    val isLoading: Boolean = false
+)
+
+fun buildHomeViewState(
+    petProfile: PetProfile,
+    careRecords: List<CareRecord>,
+    medicationRecords: List<MedicationRecord>,
+    episodes: List<Episode>
+): HomeViewState {
+    val nowEpochMinutes = Clock.System.now().toEpochMilliseconds() / 60_000L
+    val currentEpochDay = epochDay(nowEpochMinutes)
+    val sortedCareRecords = careRecords.sortedByDescending { it.occurredAtEpochMinutes }
+    val sortedMedicationRecords = medicationRecords.sortedByDescending { it.occurredAtEpochMinutes }
+    val recordsForToday = sortedCareRecords.filter { epochDay(it.occurredAtEpochMinutes) == currentEpochDay }
+
+    val selectedPet = HomePetUi(
+        name = petProfile.name,
+        subtitle = "${petProfile.breed.ifBlank { petProfile.species.displayLabel() }} • ${petProfile.ageLabel()}",
+        weightLabel = petProfile.weightLabel(),
+        photoPath = petProfile.photoPath
+    )
+
+    val activeEpisode = episodes
+        .sortedByDescending { it.startEpochMinutes }
+        .firstOrNull { it.status == EpisodeStatus.ACTIVE }
+        ?.let { episode ->
+            val currentEnd = maxOf(episode.startEpochMinutes, nowEpochMinutes)
+            EpisodeUi(
+                id = episode.id,
+                title = episode.title,
+                startedAtLabel = formatDisplayDateLabel(episode.startEpochMinutes),
+                dayLabel = "Day ${(epochDay(currentEnd) - epochDay(episode.startEpochMinutes) + 1).toInt().coerceAtLeast(1)}",
+                statusLabel = "Active"
+            )
+        }
+
+    val nextMedication = sortedMedicationRecords
+        .filter { !it.nextDose.isBlank() && it.nextDoseEpochMinutes != null }
+        .sortedBy { it.nextDoseEpochMinutes ?: Long.MAX_VALUE }
+        .let { scheduledRecords ->
+            scheduledRecords.firstOrNull { (it.nextDoseEpochMinutes ?: Long.MAX_VALUE) >= nowEpochMinutes }
+                ?: scheduledRecords.firstOrNull()
+        }
+        ?.let { record ->
+            val dueEpochMinutes = record.nextDoseEpochMinutes ?: nowEpochMinutes
+            NextMedicationUi(
+                medicationName = record.name,
+                dose = "${record.displayDose} • 1 ${record.form.lowercase()}",
+                dueAtLabel = formatMedicationDueLabel(dueEpochMinutes, nowEpochMinutes),
+                reminderId = record.reminderId(),
+                sourceMedicationEntryId = record.id
+            )
+        }
+
+    val lastMedicationRecord = sortedMedicationRecords.firstOrNull()
+    val latestEntry = sortedCareRecords.firstOrNull()
+    val appetiteLabel = recordsForToday.firstOrNull { it.type == CareRecordType.Appetite }?.subtitle
+    val stoolLabel = recordsForToday.firstOrNull { it.type == CareRecordType.Stool }?.subtitle
+    val vomitingCount = recordsForToday.count { it.type == CareRecordType.Vomit }
+    val symptomCount = recordsForToday.count { it.type in homeSummarySymptomTypes }
+    val activityLabel = recordsForToday.firstOrNull { it.type == CareRecordType.Activity }?.subtitle
+
+    return HomeViewState(
+        selectedPet = selectedPet,
+        smartSummary = buildSmartSummary(
+            pet = selectedPet,
+            activeEpisode = activeEpisode,
+            recordsForToday = recordsForToday,
+            latestEntry = latestEntry,
+            lastMedicationRecord = lastMedicationRecord,
+            nextMedication = nextMedication,
+            symptomCount = symptomCount,
+            vomitingCount = vomitingCount,
+            appetiteLabel = appetiteLabel,
+            activityLabel = activityLabel,
+            nowEpochMinutes = nowEpochMinutes
+        ),
+        todayHealth = TodayHealthUi(
+            medicationCount = recordsForToday.count { it.type == CareRecordType.Medication },
+            appetiteLabel = appetiteLabel,
+            stoolLabel = stoolLabel,
+            vomitingLabel = when (vomitingCount) {
+                0 -> "None"
+                1 -> "Once"
+                else -> "$vomitingCount times"
+            }
+        ),
+        nextMedication = nextMedication,
+        activeEpisode = activeEpisode,
+        recentEntries = sortedCareRecords.take(5).map { record -> record.toHomeEntryUi() }
+    )
+}
+
+private val homeSummarySymptomTypes = setOf(
+    CareRecordType.Symptom,
+    CareRecordType.Appetite,
+    CareRecordType.Stool,
+    CareRecordType.Vomit,
+    CareRecordType.Activity,
+    CareRecordType.Temperature
+)
+
+private fun buildSmartSummary(
+    pet: HomePetUi?,
+    activeEpisode: EpisodeUi?,
+    recordsForToday: List<CareRecord>,
+    latestEntry: CareRecord?,
+    lastMedicationRecord: MedicationRecord?,
+    nextMedication: NextMedicationUi?,
+    symptomCount: Int,
+    vomitingCount: Int,
+    appetiteLabel: String?,
+    activityLabel: String?,
+    nowEpochMinutes: Long
+): SmartSummaryUi {
+    val greeting = buildGreeting(nowEpochMinutes)
+    if (pet == null) {
+        return SmartSummaryUi(
+            greeting = greeting,
+            title = "Add your first pet",
+            bullets = listOf(
+                SmartSummaryBulletUi(
+                    icon = SummaryIcon.NOTE,
+                    text = "Track symptoms, medications and notes in one place."
+                )
+            ),
+            footer = null
+        )
+    }
+
+    if (activeEpisode != null) {
+        val bullets = buildList {
+            add(SmartSummaryBulletUi(SummaryIcon.WARNING, "${activeEpisode.title} · ${activeEpisode.dayLabel}"))
+            latestEntry?.let { add(SmartSummaryBulletUi(SummaryIcon.CALENDAR, "Last entry: ${it.homeSummaryLabel()}")) }
+            nextMedication?.let { add(SmartSummaryBulletUi(SummaryIcon.MEDICATION, "Next medication: ${it.dueAtLabel}")) }
+        }
+        return SmartSummaryUi(
+            greeting = greeting,
+            title = "${pet.name} has an active episode",
+            bullets = bullets,
+            footer = "Keep tracking changes so the vet report stays accurate."
+        )
+    }
+
+    if (symptomCount > 0 || vomitingCount > 0) {
+        val bullets = buildList {
+            add(SmartSummaryBulletUi(SummaryIcon.WARNING, "$symptomCount symptoms logged today"))
+            if (vomitingCount > 0) {
+                add(SmartSummaryBulletUi(SummaryIcon.WARNING, "Vomiting: ${if (vomitingCount == 1) "Once" else "$vomitingCount times"}"))
+            }
+            nextMedication?.let { add(SmartSummaryBulletUi(SummaryIcon.MEDICATION, "Next medication: ${it.dueAtLabel}")) }
+        }
+        return SmartSummaryUi(
+            greeting = greeting,
+            title = "Keep an eye on ${pet.name}",
+            bullets = bullets,
+            footer = "Add notes as things change."
+        )
+    }
+
+    val bullets = buildList {
+        add(SmartSummaryBulletUi(SummaryIcon.CHECK, "No active episodes"))
+        lastMedicationRecord?.let {
+            add(SmartSummaryBulletUi(SummaryIcon.CALENDAR, "Last medication: ${it.homeMedicationSummaryLabel(nowEpochMinutes)}"))
+        }
+        if (appetiteLabel.equals("Normal", ignoreCase = true) ||
+            appetiteLabel.equals("Ate well", ignoreCase = true) ||
+            activityLabel.equals("Normal", ignoreCase = true)
+        ) {
+            add(SmartSummaryBulletUi(SummaryIcon.APPETITE, "Appetite and activity are normal"))
+        }
+    }
+    return SmartSummaryUi(
+        greeting = greeting,
+        title = "${pet.name} is doing great today!",
+        bullets = bullets,
+        footer = "Keep it up! You're doing a great job caring for ${pet.name}."
+    )
+}
+
+private fun buildGreeting(nowEpochMinutes: Long): String {
+    val hour = dateTimeParts(nowEpochMinutes).hour
+    return when {
+        hour < 12 -> "Good morning"
+        hour < 18 -> "Good afternoon"
+        else -> "Good evening"
+    }
+}
+
+private fun CareRecord.toHomeEntryUi(): EntryUi {
+    val homeTitle = when (type) {
+        CareRecordType.Medication -> subtitle.substringBefore(" •").ifBlank { title }
+        else -> title
+    }
+    val homeSubtitle = when (type) {
+        CareRecordType.Medication -> subtitle.substringAfter(" •", subtitle)
+        CareRecordType.Note -> note.lineSequence().firstOrNull()?.ifBlank { subtitle } ?: subtitle
+        else -> subtitle
+    }
+    return EntryUi(
+        id = id,
+        timeLabel = formatDisplayTimeLabel(occurredAtEpochMinutes),
+        title = homeTitle,
+        subtitle = homeSubtitle,
+        type = type
+    )
+}
+
+private fun CareRecord.homeSummaryLabel(): String =
+    when (type) {
+        CareRecordType.Medication -> subtitle.substringBefore(" •").ifBlank { title }
+        CareRecordType.Note -> "Note"
+        else -> "$title • ${subtitle.substringBefore(" •")}"
+    }
+
+private fun MedicationRecord.homeMedicationSummaryLabel(nowEpochMinutes: Long): String {
+    val dayDelta = epochDay(nowEpochMinutes) - epochDay(occurredAtEpochMinutes)
+    val dayLabel = when (dayDelta) {
+        0L -> "Today"
+        1L -> "Yesterday"
+        else -> formatShortDisplayDateLabel(occurredAtEpochMinutes)
+    }
+    return "$dayLabel, ${formatDisplayTimeLabel(occurredAtEpochMinutes)}"
+}
+
+fun formatMedicationDueLabel(
+    dueEpochMinutes: Long,
+    nowEpochMinutes: Long
+): String =
+    when {
+        dueEpochMinutes < nowEpochMinutes -> "Overdue ${formatDisplayTimeLabel(dueEpochMinutes)}"
+        epochDay(dueEpochMinutes) == epochDay(nowEpochMinutes) -> "Today, ${formatDisplayTimeLabel(dueEpochMinutes)}"
+        epochDay(dueEpochMinutes) == epochDay(nowEpochMinutes) + 1 -> "Tomorrow, ${formatDisplayTimeLabel(dueEpochMinutes)}"
+        else -> "${formatShortDisplayDateLabel(dueEpochMinutes)} • ${formatDisplayTimeLabel(dueEpochMinutes)}"
+    }
+
+fun MedicationRecord.reminderId(): String = listOf(id, nextDoseEpochMinutes ?: nextDose).joinToString("|")
+
+fun MedicationRecord.dateLabel(): String = formatDisplayDateLabel(occurredAtEpochMinutes)
+
+fun CareRecord.dateLabel(): String = formatDisplayDateLabel(occurredAtEpochMinutes)
+
+fun String.dateLabel(): String = substringBeforeLast(",").trim()
+
+fun String.timeLabel(): String = substringAfterLast(",").trim()
+
+fun inferEpisodeTitle(type: CareRecordType): String =
+    when (type) {
+        CareRecordType.Medication,
+        CareRecordType.Symptom,
+        CareRecordType.Appetite,
+        CareRecordType.Stool,
+        CareRecordType.Vomit -> "Digestive issues"
+        CareRecordType.Activity -> "Activity change"
+        CareRecordType.Weight -> "Weight monitoring"
+        CareRecordType.Temperature -> "Temperature monitoring"
+        CareRecordType.Note -> "General observation"
+    }
+
+fun previewHomeHealthyState(): HomeViewState =
+    HomeViewState(
+        selectedPet = HomePetUi(
+            name = "Ema",
+            subtitle = "Golden Retriever • 4 years",
+            weightLabel = "24.2 LB",
+            photoPath = ""
+        ),
+        smartSummary = SmartSummaryUi(
+            greeting = "Good morning",
+            title = "Ema is doing great today!",
+            bullets = listOf(
+                SmartSummaryBulletUi(SummaryIcon.CHECK, "No active episodes"),
+                SmartSummaryBulletUi(SummaryIcon.CALENDAR, "Last medication: Yesterday, 19:30"),
+                SmartSummaryBulletUi(SummaryIcon.APPETITE, "Appetite and activity are normal")
+            ),
+            footer = "Keep it up! You're doing a great job caring for Ema."
+        ),
+        todayHealth = TodayHealthUi(
+            medicationCount = 0,
+            appetiteLabel = "Good",
+            stoolLabel = "Normal",
+            vomitingLabel = "None"
+        ),
+        nextMedication = NextMedicationUi(
+            medicationName = "Carprofen 50mg",
+            dose = "1 tablet",
+            dueAtLabel = "Today, 18:00",
+            reminderId = "preview-reminder",
+            sourceMedicationEntryId = null
+        ),
+        activeEpisode = null,
+        recentEntries = listOf(
+            EntryUi("1", "11:13", "Appetite", "Ate well", CareRecordType.Appetite),
+            EntryUi("2", "09:45", "Stool", "Normal", CareRecordType.Stool),
+            EntryUi("3", "08:30", "Carprofen 50mg", "1 tablet • Given by Andrei", CareRecordType.Medication),
+            EntryUi("4", "07:20", "Note", "More active this morning", CareRecordType.Note)
+        )
+    )
+
+fun previewHomeActiveEpisodeState(): HomeViewState =
+    previewHomeHealthyState().copy(
+        smartSummary = SmartSummaryUi(
+            greeting = "Good afternoon",
+            title = "Ema has an active episode",
+            bullets = listOf(
+                SmartSummaryBulletUi(SummaryIcon.WARNING, "Digestive issues · Day 3"),
+                SmartSummaryBulletUi(SummaryIcon.CALENDAR, "Last entry: Stool • Soft"),
+                SmartSummaryBulletUi(SummaryIcon.MEDICATION, "Next medication: Today, 18:00")
+            ),
+            footer = "Keep tracking changes so the vet report stays accurate."
+        ),
+        activeEpisode = EpisodeUi(
+            id = "episode-1",
+            title = "Digestive issues",
+            startedAtLabel = "Jul 7, 2026",
+            dayLabel = "Day 3",
+            statusLabel = "Active"
+        )
+    )
+
+fun previewHomeNoPetState(): HomeViewState =
+    HomeViewState(
+        selectedPet = null,
+        smartSummary = SmartSummaryUi(
+            greeting = "Good morning",
+            title = "Add your first pet",
+            bullets = listOf(
+                SmartSummaryBulletUi(SummaryIcon.NOTE, "Track symptoms, medications and notes in one place.")
+            ),
+            footer = null
+        ),
+        todayHealth = TodayHealthUi(
+            medicationCount = 0,
+            appetiteLabel = null,
+            stoolLabel = null,
+            vomitingLabel = "None"
+        ),
+        nextMedication = null,
+        activeEpisode = null,
+        recentEntries = emptyList()
+    )
+
+fun previewHomeSymptomsState(): HomeViewState =
+    previewHomeHealthyState().copy(
+        smartSummary = SmartSummaryUi(
+            greeting = "Good evening",
+            title = "Keep an eye on Ema",
+            bullets = listOf(
+                SmartSummaryBulletUi(SummaryIcon.WARNING, "3 symptoms logged today"),
+                SmartSummaryBulletUi(SummaryIcon.WARNING, "Vomiting: Once"),
+                SmartSummaryBulletUi(SummaryIcon.MEDICATION, "Next medication: Today, 18:00")
+            ),
+            footer = "Add notes as things change."
+        ),
+        todayHealth = TodayHealthUi(
+            medicationCount = 1,
+            appetiteLabel = "Ate a little",
+            stoolLabel = "Soft",
+            vomitingLabel = "Once"
+        ),
+        recentEntries = listOf(
+            EntryUi("1", "11:13", "Appetite", "Ate a little", CareRecordType.Appetite),
+            EntryUi("2", "09:45", "Vomit", "Once • Food", CareRecordType.Vomit),
+            EntryUi("3", "09:05", "Stool", "Soft", CareRecordType.Stool),
+            EntryUi("4", "08:30", "Carprofen 50mg", "1 tablet • Given by Andrei", CareRecordType.Medication)
+        )
+    )
