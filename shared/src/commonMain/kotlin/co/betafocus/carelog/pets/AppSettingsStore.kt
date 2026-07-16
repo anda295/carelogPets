@@ -16,7 +16,8 @@ data class AppSettings(
     val dateFormat: DateFormatOption = DateFormatOption.DAY_MONTH_YEAR,
     val medicationRemindersEnabled: Boolean = true,
     val quietHoursStart: String = "22:00",
-    val quietHoursEnd: String = "07:00"
+    val quietHoursEnd: String = "07:00",
+    val hasCompletedOnboarding: Boolean = false
 )
 
 interface AppSettingsStore {
@@ -41,20 +42,23 @@ fun encodeAppSettings(settings: AppSettings): String =
         settings.dateFormat.name,
         settings.medicationRemindersEnabled.toString(),
         settings.quietHoursStart,
-        settings.quietHoursEnd
+        settings.quietHoursEnd,
+        settings.hasCompletedOnboarding.toString()
     ).joinToString(SETTINGS_FIELD_SEPARATOR) { it.escapeSettingsField() }
 
 fun decodeAppSettings(value: String): AppSettings? {
     if (value.isBlank()) return null
     val parts = value.split(SETTINGS_FIELD_SEPARATOR).map { it.unescapeSettingsField() }
-    if (parts.size != 6) return null
+    if (parts.size != 6 && parts.size != 7) return null
     return AppSettings(
         weightUnit = WeightUnit.entries.firstOrNull { it.name == parts[0] } ?: WeightUnit.KG,
         temperatureUnit = TemperatureUnit.entries.firstOrNull { it.name == parts[1] } ?: TemperatureUnit.CELSIUS,
         dateFormat = DateFormatOption.entries.firstOrNull { it.name == parts[2] } ?: DateFormatOption.DAY_MONTH_YEAR,
         medicationRemindersEnabled = parts[3].toBooleanStrictOrNull() ?: true,
         quietHoursStart = parts[4],
-        quietHoursEnd = parts[5]
+        quietHoursEnd = parts[5],
+        // Six-field payloads were written by existing app versions.
+        hasCompletedOnboarding = parts.getOrNull(6)?.toBooleanStrictOrNull() ?: true
     )
 }
 

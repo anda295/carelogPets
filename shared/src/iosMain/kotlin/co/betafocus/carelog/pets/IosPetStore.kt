@@ -6,7 +6,7 @@ class IosPetStore : PetStore {
     private val defaults = NSUserDefaults.standardUserDefaults
 
     override fun loadPet(): PetProfile =
-        decodePetProfile(defaults.stringForKey(KEY_PET).orEmpty()) ?: defaultPetProfile()
+        decodePetProfile(defaults.stringForKey(KEY_PET).orEmpty()) ?: emptyPetProfile()
 
     override fun savePet(pet: PetProfile) {
         defaults.setObject(encodePetProfile(pet), forKey = KEY_PET)

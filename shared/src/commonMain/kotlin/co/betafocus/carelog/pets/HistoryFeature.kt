@@ -90,12 +90,19 @@ data class HistoryEpisode(
     val records: List<CareRecord>
 ) {
     val dayCount: Int
-        get() = records.map { epochDay(it.occurredAtEpochMinutes) }.distinct().size.coerceAtLeast(1)
+        get() = durationDays()
+
+    fun durationDays(nowEpochMinutes: Long = Clock.System.now().toEpochMilliseconds() / 60_000L): Int {
+        val effectiveEnd = if (isActive) nowEpochMinutes else endEpochMinutes
+        return (epochDay(maxOf(startEpochMinutes, effectiveEnd)) - epochDay(startEpochMinutes) + 1)
+            .toInt()
+            .coerceAtLeast(1)
+    }
 
     val periodLabel: String
         get() {
             val start = formatDisplayDateLabel(startEpochMinutes)
-            val end = formatDisplayDateLabel(endEpochMinutes)
+            val end = formatDisplayDateLabel(maxOf(startEpochMinutes, endEpochMinutes))
             return if (start == end) start else "$start - $end"
         }
 
@@ -126,90 +133,32 @@ data class HistoryEpisode(
         get() = records.count { it.type == CareRecordType.Note || it.note.isNotBlank() }
 }
 
-fun buildHistoryEpisodes(careRecords: List<CareRecord>): List<HistoryEpisode> {
-    if (careRecords.isEmpty()) return emptyList()
-    val sorted = careRecords.sortedBy { it.occurredAtEpochMinutes }
-    val clusters = mutableListOf<MutableList<CareRecord>>()
-
-    sorted.forEach { record ->
-        val lastCluster = clusters.lastOrNull()
-        val lastRecord = lastCluster?.lastOrNull()
-        if (
-            lastCluster != null &&
-            lastRecord != null &&
-            inferEpisodeTitle(record.type) == inferEpisodeTitle(lastRecord.type) &&
-            epochDay(record.occurredAtEpochMinutes) - epochDay(lastRecord.occurredAtEpochMinutes) <= 1
-        ) {
-            lastCluster += record
-        } else {
-            clusters += mutableListOf(record)
-        }
-    }
-
-    return clusters
-        .mapIndexed { index, records ->
-            val sortedRecords = records.sortedByDescending { it.occurredAtEpochMinutes }
-            val first = records.first()
-            val start = records.minOf { it.occurredAtEpochMinutes }
-            val end = records.maxOf { it.occurredAtEpochMinutes }
-            HistoryEpisode(
-                id = "episode-$index-${start}",
-                title = inferEpisodeTitle(first.type),
-                color = inferEpisodeColor(first.type),
-                startEpochMinutes = start,
-                endEpochMinutes = end,
-                isActive = false,
-                records = sortedRecords
-            )
-        }
-        .sortedByDescending { it.endEpochMinutes }
-        .mapIndexed { index, episode ->
-            if (index == 0) episode.copy(isActive = true) else episode
-        }
-}
-
 fun buildHistoryEpisodes(
     careRecords: List<CareRecord>,
     storedEpisodes: List<Episode>
 ): List<HistoryEpisode> {
-    if (storedEpisodes.isEmpty()) return buildHistoryEpisodes(careRecords)
-
-    val matchedRecords = mutableListOf<CareRecord>()
-
-    val storedHistoryEpisodes = storedEpisodes
+    return storedEpisodes
         .sortedByDescending { it.startEpochMinutes }
         .map { episode ->
             val linkedRecords = careRecords
                 .filter { it.episodeId == episode.id }
                 .sortedByDescending { it.occurredAtEpochMinutes }
-            val records = if (linkedRecords.isNotEmpty()) {
-                linkedRecords
-            } else {
-                careRecords
-                    .filter { record ->
-                        record.occurredAtEpochMinutes >= episode.startEpochMinutes &&
-                            (episode.endEpochMinutes == null || record.occurredAtEpochMinutes <= episode.endEpochMinutes)
-                    }
-                    .sortedByDescending { it.occurredAtEpochMinutes }
-            }
-            matchedRecords += records
             HistoryEpisode(
                 id = episode.id,
                 title = episode.title,
-                color = inferEpisodeColor(records.firstOrNull()?.type ?: CareRecordType.Note),
+                color = inferEpisodeColor(linkedRecords.firstOrNull()?.type ?: CareRecordType.Note),
                 startEpochMinutes = episode.startEpochMinutes,
-                endEpochMinutes = episode.endEpochMinutes ?: records.maxOfOrNull { it.occurredAtEpochMinutes } ?: episode.startEpochMinutes,
+                endEpochMinutes = maxOf(
+                    episode.startEpochMinutes,
+                    episode.endEpochMinutes
+                        ?: linkedRecords.maxOfOrNull { it.occurredAtEpochMinutes }
+                        ?: episode.startEpochMinutes
+                ),
                 isActive = episode.status == EpisodeStatus.ACTIVE,
-                records = records
+                records = linkedRecords
             )
         }
-
-    val orphanRecords = careRecords.toMutableList().apply {
-        matchedRecords.forEach { matchedRecord -> remove(matchedRecord) }
-    }
-
-    return (storedHistoryEpisodes + buildHistoryEpisodes(orphanRecords))
-        .sortedByDescending { it.endEpochMinutes }
+        .sortedByDescending { if (it.isActive) Long.MAX_VALUE else it.endEpochMinutes }
 }
 
 fun historyMonthLabel(epochMinutes: Long): String {
@@ -230,16 +179,13 @@ fun buildHistoryViewState(
     val filteredCareRecords = careRecords.filter {
         filters.matches(it.type, it.occurredAtEpochMinutes, nowEpochMinutes)
     }
-    val filteredMedicationRecords = medicationRecords.filter {
-        filters.matches(CareRecordType.Medication, it.occurredAtEpochMinutes, nowEpochMinutes)
-    }
     val filteredHistoryEpisodes = historyEpisodes.filter { episode ->
         episode.records.any { filters.matches(it.type, it.occurredAtEpochMinutes, nowEpochMinutes) }
     }
 
     val items = when (selectedFilter) {
         HistoryFilter.ALL -> {
-            (filteredCareRecords + filteredMedicationRecords.map { it.toCareRecord() })
+            filteredCareRecords
                 .sortedByDescending { it.occurredAtEpochMinutes }
                 .take(100)
                 .toTimelineItems(nowEpochMinutes)
@@ -251,8 +197,8 @@ fun buildHistoryViewState(
                 .toEpisodeTimelineItems(nowEpochMinutes)
         }
         HistoryFilter.MEDICATIONS -> {
-            filteredMedicationRecords
-                .map { it.toCareRecord() }
+            filteredCareRecords
+                .filter { it.type == CareRecordType.Medication }
                 .sortedByDescending { it.occurredAtEpochMinutes }
                 .take(100)
                 .toTimelineItems(nowEpochMinutes)
@@ -361,21 +307,27 @@ fun inferEpisodeColor(type: CareRecordType) = when (type) {
 private fun List<CareRecord>.toTimelineItems(nowEpochMinutes: Long): List<HistoryTimelineItemUi> {
     var lastDay: Long? = null
     return map { record ->
-        val content = record.timelineContent()
         val day = epochDay(record.occurredAtEpochMinutes)
-        val item = HistoryTimelineItemUi(
-            id = record.id,
-            dateLabel = if (lastDay != day) timelineDateRailLabel(record.occurredAtEpochMinutes, nowEpochMinutes) else null,
-            title = content.first,
-            subtitle = content.second,
-            timeLabel = formatDisplayTimeLabel(record.occurredAtEpochMinutes),
-            type = record.type,
-            accent = record.type.historyAccent(),
-            epochMinutes = record.occurredAtEpochMinutes
+        val item = record.toHistoryTimelineItemUi(
+            dateLabel = if (lastDay != day) timelineDateRailLabel(record.occurredAtEpochMinutes, nowEpochMinutes) else null
         )
         lastDay = day
         item
     }
+}
+
+fun CareRecord.toHistoryTimelineItemUi(dateLabel: String? = null): HistoryTimelineItemUi {
+    val content = timelineContent()
+    return HistoryTimelineItemUi(
+        id = id,
+        dateLabel = dateLabel,
+        title = content.first,
+        subtitle = content.second,
+        timeLabel = formatDisplayTimeLabel(occurredAtEpochMinutes),
+        type = type,
+        accent = type.historyAccent(),
+        epochMinutes = occurredAtEpochMinutes
+    )
 }
 
 private fun List<HistoryEpisode>.toEpisodeTimelineItems(nowEpochMinutes: Long): List<HistoryTimelineItemUi> {
@@ -462,7 +414,9 @@ private fun HistoryEpisode.toEpisodesEpisodeUi(
     val linkedCareRecords = linkedCareRecords(careRecords)
     val linkedMedicationRecords = linkedMedicationRecords(medicationRecords)
     val effectiveEnd = if (isActive) nowEpochMinutes else endEpochMinutes
-    val durationDays = (epochDay(effectiveEnd) - epochDay(startEpochMinutes) + 1).toInt().coerceAtLeast(1)
+    val durationDays = (epochDay(maxOf(startEpochMinutes, effectiveEnd)) - epochDay(startEpochMinutes) + 1)
+        .toInt()
+        .coerceAtLeast(1)
     return EpisodesEpisodeUi(
         id = id,
         title = title,

@@ -201,17 +201,16 @@ private fun encodeCareEntryPayload(
     photoPath: String,
     occurredAtEpochMinutes: Long,
     episodeId: String?
-): String =
-    listOf(
-        id,
-        title,
-        subtitle,
-        dateTime,
-        note,
-        photoPath,
-        occurredAtEpochMinutes.toString(),
-        episodeId.orEmpty()
-    ).joinToString(CARE_PAYLOAD_SEPARATOR) { it.escapeCarePayloadField() }
+): String = linkedMapOf(
+    "id" to id,
+    "title" to title,
+    "subtitle" to subtitle,
+    "dateTime" to dateTime,
+    "note" to note,
+    "photoPath" to photoPath,
+    "occurredAtEpochMinutes" to occurredAtEpochMinutes.toString(),
+    "episodeId" to episodeId.orEmpty()
+).toPayloadJson()
 
 private fun parseCareEntryPayload(value: String): CareEntryPayload? {
     if (value.startsWith("{")) {
@@ -435,9 +434,10 @@ private fun String.parsePayloadJson(): Map<String, String> {
     }
 }
 
-private fun String.escapeJson(): String =
-    buildString(length) {
-        forEach { char ->
+private fun String.escapeJson(): String {
+    val source = this
+    return buildString(source.length) {
+        source.forEach { char ->
             when (char) {
                 '\\' -> append("\\\\")
                 '"' -> append("\\\"")
@@ -448,6 +448,7 @@ private fun String.escapeJson(): String =
             }
         }
     }
+}
 
 private fun String.unescapeJson(): String {
     val builder = StringBuilder(length)

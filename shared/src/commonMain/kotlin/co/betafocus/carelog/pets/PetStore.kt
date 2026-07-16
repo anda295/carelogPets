@@ -1,5 +1,7 @@
 package co.betafocus.carelog.pets
 
+import kotlin.time.Clock
+
 enum class PetSpecies {
     DOG,
     CAT
@@ -72,6 +74,23 @@ fun defaultPetProfile() = PetProfile(
     updatedAt = "2026-07-06T10:00:00Z"
 )
 
+fun emptyPetProfile() = PetProfile(
+    id = generateLocalRecordId("pet"),
+    name = "",
+    species = PetSpecies.DOG,
+    breed = "",
+    birthDate = "",
+    sex = PetSex.UNKNOWN,
+    currentWeight = null,
+    weightUnit = WeightUnit.KG,
+    isSterilized = null,
+    allergies = "",
+    notes = "",
+    photoPath = "",
+    createdAt = Clock.System.now().toString(),
+    updatedAt = Clock.System.now().toString()
+)
+
 fun encodePetProfile(pet: PetProfile): String =
     listOf(
         pet.id,
@@ -114,16 +133,13 @@ fun decodePetProfile(value: String): PetProfile? {
 
 fun calculatePetStats(
     careRecords: List<CareRecord>,
-    medicationRecords: List<MedicationRecord>
+    episodes: List<Episode>
 ): PetStats {
-    val entryDates = buildSet {
-        careRecords.forEach { add(epochDay(it.occurredAtEpochMinutes)) }
-        medicationRecords.forEach { add(epochDay(it.occurredAtEpochMinutes)) }
-    }
+    val entryDates = careRecords.mapTo(mutableSetOf()) { epochDay(it.occurredAtEpochMinutes) }
     return PetStats(
-        episodesCount = if (careRecords.isEmpty()) 0 else 1,
+        episodesCount = episodes.size,
         entriesCount = careRecords.size,
-        medicationCount = medicationRecords.size,
+        medicationCount = careRecords.count { it.type == CareRecordType.Medication },
         historyDays = entryDates.size
     )
 }

@@ -71,6 +71,39 @@ data class HomeViewState(
     val isLoading: Boolean = false
 )
 
+data class MedicationAdministrationResult(
+    val medicationRecords: List<MedicationRecord>,
+    val administeredRecord: MedicationRecord
+)
+
+fun administerMedicationDose(
+    records: List<MedicationRecord>,
+    reminderId: String,
+    activeEpisodeId: String?
+): MedicationAdministrationResult? {
+    val sourceRecord = records.firstOrNull { it.reminderId() == reminderId } ?: return null
+    val administeredEpochMinutes = sourceRecord.nextDoseEpochMinutes ?: sourceRecord.occurredAtEpochMinutes
+    val administeredRecord = sourceRecord.copy(
+        id = generateLocalRecordId("med"),
+        dateTime = formatDisplayDateTimeLabel(administeredEpochMinutes),
+        nextDose = "",
+        occurredAtEpochMinutes = administeredEpochMinutes,
+        nextDoseEpochMinutes = null,
+        episodeId = sourceRecord.episodeId ?: activeEpisodeId
+    )
+    val updatedSourceRecords = records.map { record ->
+        if (record.id == sourceRecord.id) {
+            record.copy(nextDose = "", nextDoseEpochMinutes = null)
+        } else {
+            record
+        }
+    }
+    return MedicationAdministrationResult(
+        medicationRecords = listOf(administeredRecord) + updatedSourceRecords,
+        administeredRecord = administeredRecord
+    )
+}
+
 fun buildHomeViewState(
     petProfile: PetProfile,
     careRecords: List<CareRecord>,
@@ -83,12 +116,14 @@ fun buildHomeViewState(
     val sortedMedicationRecords = medicationRecords.sortedByDescending { it.occurredAtEpochMinutes }
     val recordsForToday = sortedCareRecords.filter { epochDay(it.occurredAtEpochMinutes) == currentEpochDay }
 
-    val selectedPet = HomePetUi(
-        name = petProfile.name,
-        subtitle = "${petProfile.breed.ifBlank { petProfile.species.displayLabel() }} • ${petProfile.ageLabel()}",
-        weightLabel = petProfile.weightLabel(),
-        photoPath = petProfile.photoPath
-    )
+    val selectedPet = petProfile.takeIf { it.name.isNotBlank() }?.let {
+        HomePetUi(
+            name = it.name,
+            subtitle = "${it.breed.ifBlank { it.species.displayLabel() }} • ${it.ageLabel()}",
+            weightLabel = it.weightLabel(),
+            photoPath = it.photoPath
+        )
+    }
 
     val activeEpisode = episodes
         .sortedByDescending { it.startEpochMinutes }
@@ -228,23 +263,29 @@ private fun buildSmartSummary(
         )
     }
 
+    val hasNormalObservation = appetiteLabel.equals("Normal", ignoreCase = true) ||
+        appetiteLabel.equals("Ate well", ignoreCase = true) ||
+        activityLabel.equals("Normal", ignoreCase = true)
     val bullets = buildList {
         add(SmartSummaryBulletUi(SummaryIcon.CHECK, "No active episodes"))
         lastMedicationRecord?.let {
             add(SmartSummaryBulletUi(SummaryIcon.CALENDAR, "Last medication: ${it.homeMedicationSummaryLabel(nowEpochMinutes)}"))
         }
-        if (appetiteLabel.equals("Normal", ignoreCase = true) ||
-            appetiteLabel.equals("Ate well", ignoreCase = true) ||
-            activityLabel.equals("Normal", ignoreCase = true)
-        ) {
+        if (hasNormalObservation) {
             add(SmartSummaryBulletUi(SummaryIcon.APPETITE, "Appetite and activity are normal"))
+        } else if (recordsForToday.isEmpty()) {
+            add(SmartSummaryBulletUi(SummaryIcon.NOTE, "No health observations recorded today"))
         }
     }
     return SmartSummaryUi(
         greeting = greeting,
-        title = "${pet.name} is doing great today!",
+        title = if (hasNormalObservation) "${pet.name} is doing great today!" else "${pet.name}'s day at a glance",
         bullets = bullets,
-        footer = "Keep it up! You're doing a great job caring for ${pet.name}."
+        footer = if (hasNormalObservation) {
+            "Keep it up! You're doing a great job caring for ${pet.name}."
+        } else {
+            "Add a quick observation when you notice a change."
+        }
     )
 }
 

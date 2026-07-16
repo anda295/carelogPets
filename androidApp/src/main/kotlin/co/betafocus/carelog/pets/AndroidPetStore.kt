@@ -6,7 +6,7 @@ class AndroidPetStore(context: Context) : PetStore {
     private val preferences = context.getSharedPreferences("carelog_pets", Context.MODE_PRIVATE)
 
     override fun loadPet(): PetProfile =
-        decodePetProfile(preferences.getString(KEY_PET, null).orEmpty()) ?: defaultPetProfile()
+        decodePetProfile(preferences.getString(KEY_PET, null).orEmpty()) ?: emptyPetProfile()
 
     override fun savePet(pet: PetProfile) {
         preferences

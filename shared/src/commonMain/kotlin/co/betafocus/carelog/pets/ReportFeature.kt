@@ -63,7 +63,8 @@ data class EpisodeReportSource(
     val title: String,
     val startDateLabel: String,
     val endDateLabel: String,
-    val statusLabel: String
+    val statusLabel: String,
+    val durationDays: Int
 )
 
 class GenerateReportUseCase {
@@ -77,13 +78,6 @@ class GenerateReportUseCase {
         val notes = entries.mapNotNull { it.note.trim().takeIf(String::isNotEmpty) }
             .distinct()
             .take(3)
-            .ifEmpty {
-                listOf(
-                    "Much more active today.",
-                    "Normal stool.",
-                    "Appetite almost normal."
-                )
-            }
 
         val medicationSummaries = medications
             .groupBy { it.name }
@@ -102,20 +96,6 @@ class GenerateReportUseCase {
                         .ifEmpty { listOf("08:00", "12:00", "20:00", "...") }
                 )
             }
-            .ifEmpty {
-                listOf(
-                    ReportMedicationSummary(
-                        name = "Carprofen",
-                        doseCountLabel = "6 doses",
-                        schedule = listOf("12 May", "08:00", "12:00", "20:00", "...")
-                    ),
-                    ReportMedicationSummary(
-                        name = "Probiotic",
-                        doseCountLabel = "3 doses",
-                        schedule = emptyList()
-                    )
-                )
-            }
 
         val symptoms = entries
             .filter { it.type != CareRecordType.Medication && it.type != CareRecordType.Note }
@@ -123,7 +103,6 @@ class GenerateReportUseCase {
             .filter { it.isNotBlank() }
             .distinct()
             .take(4)
-            .ifEmpty { listOf("Observation") }
 
         val timeline = sortedEntries
             .groupBy { formatShortDisplayDateLabel(it.occurredAtEpochMinutes) }
@@ -149,7 +128,7 @@ class GenerateReportUseCase {
             startDateLabel = episode.startDateLabel,
             endDateLabel = episode.endDateLabel,
             statusLabel = episode.statusLabel,
-            durationLabel = "${entries.map { epochDay(it.occurredAtEpochMinutes) }.distinct().size.coerceAtLeast(1)} days",
+            durationLabel = "${episode.durationDays} day" + if (episode.durationDays == 1) "" else "s",
             entryCountLabel = entries.size.toString(),
             symptomCountLabel = entries.count { it.type != CareRecordType.Medication && it.type != CareRecordType.Note }.toString(),
             medicationCountLabel = medicationSummaries.size.toString(),
@@ -177,8 +156,8 @@ fun buildReportViewState(
         photoPath = petProfile.photoPath
     )
 
-    val activeEpisode = historyEpisodes.firstOrNull()
-    val previewEpisode = activeEpisode
+    val activeEpisode = historyEpisodes.firstOrNull { it.isActive }
+    val previewEpisode = activeEpisode ?: historyEpisodes.firstOrNull()
     val previewEntries = previewEpisode?.records ?: careRecords
     val previewMedications = medicationRecords.filter { record ->
         previewEpisode == null || when {
@@ -193,8 +172,11 @@ fun buildReportViewState(
         episode = EpisodeReportSource(
             title = previewEpisode?.title ?: "Care summary",
             startDateLabel = previewEpisode?.let { formatDisplayDateLabel(it.startEpochMinutes) } ?: "Not available",
-            endDateLabel = previewEpisode?.let { formatDisplayDateLabel(it.endEpochMinutes) } ?: "Not available",
-            statusLabel = if (previewEpisode?.isActive != false) "Active" else "Closed"
+            endDateLabel = previewEpisode?.let {
+                if (it.isActive) "Present" else formatDisplayDateLabel(maxOf(it.startEpochMinutes, it.endEpochMinutes))
+            } ?: "Not available",
+            statusLabel = if (previewEpisode?.isActive == true) "Active" else "Resolved",
+            durationDays = previewEpisode?.durationDays() ?: 1
         ),
         entries = previewEntries,
         medications = previewMedications
@@ -207,7 +189,7 @@ fun buildReportViewState(
             startLabel = activeEpisode?.let { formatShortDisplayDateLabel(it.startEpochMinutes) } ?: "No records yet",
             statusLabel = if (activeEpisode?.isActive == true) "Active" else "Idle"
         ),
-        previousReports = historyEpisodes.drop(1).take(3).map {
+        previousReports = historyEpisodes.filterNot { it.isActive }.take(3).map {
             PreviousReportSummary(it.title, it.periodLabel)
         },
         preview = preview
