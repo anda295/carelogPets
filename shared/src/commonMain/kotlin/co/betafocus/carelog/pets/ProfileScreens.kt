@@ -229,31 +229,33 @@ internal fun ProfilePetCard(
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, CardBorder),
-        modifier = Modifier.fillMaxWidth()
+        color = Color(0xFFFAF7FF),
+        border = BorderStroke(1.dp, Color(0xFFE8E0F8)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEditPet)
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box {
-                PetAvatar(pet.photoPath, Modifier.size(64.dp))
+                PetAvatar(pet.photoPath, Modifier.size(58.dp))
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .size(27.dp)
+                        .size(24.dp)
                         .clip(CircleShape)
                         .background(PurpleDark)
                         .then(if (onPickPhoto != null) Modifier.clickable(onClick = onPickPhoto) else Modifier),
                     contentAlignment = Alignment.Center
                 ) {
-                    CameraIcon(Modifier.size(15.dp), Color.White)
+                    CameraIcon(Modifier.size(13.dp), Color.White)
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -265,39 +267,26 @@ internal fun ProfilePetCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.width(8.dp))
-                    PencilIcon(Modifier.size(16.dp), PurpleDark)
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "${pet.breed.ifBlank { pet.species.displayLabel() }} • ${pet.ageLabel()}",
-                    color = Muted,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFF5F0FF))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        WeightIcon(Modifier.size(12.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(pet.weightLabel(), color = PurpleDark, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
-                    }
+                    CompactPetInfoChip(
+                        value = pet.weightLabel(),
+                        icon = { WeightIcon(Modifier.size(13.dp)) },
+                        modifier = Modifier.weight(0.8f)
+                    )
+                    CompactPetInfoChip(
+                        value = pet.birthDate.ifBlank { "Not set" },
+                        icon = { CakeIcon(Modifier.size(13.dp), PurpleDark) },
+                        modifier = Modifier.weight(1.2f)
+                    )
                 }
             }
-            ChevronRightIcon(
-                Modifier
-                    .size(18.dp)
-                    .clickable(onClick = onEditPet),
-                Ink
-            )
+            Spacer(Modifier.width(8.dp))
+            ChevronRightIcon(Modifier.size(18.dp), Muted)
         }
     }
 }
@@ -520,6 +509,8 @@ internal fun EditPetScreen(
     var allergies by remember(pet) { mutableStateOf(pet.allergies) }
     var notes by remember(pet) { mutableStateOf(pet.notes) }
     var photoPath by remember(pet) { mutableStateOf(pet.photoPath) }
+    val breedOptions = petBreedOptions(species)
+    val selectedBreed = breed.takeIf { it in breedOptions } ?: OTHER_BREED
     val canSave = name.isNotBlank() && (currentWeight.isBlank() || currentWeight.toDoubleOrNull() != null)
 
     Column(
@@ -606,17 +597,32 @@ internal fun EditPetScreen(
                     label = "Species",
                     value = species.displayLabel(),
                     options = PetSpecies.entries.map { it.displayLabel() },
-                    onValueChange = { selected -> species = PetSpecies.entries.first { it.displayLabel() == selected } }
+                    onValueChange = { selected ->
+                        val newSpecies = PetSpecies.entries.first { it.displayLabel() == selected }
+                        if (newSpecies != species) {
+                            species = newSpecies
+                            breed = defaultBreed(newSpecies)
+                        }
+                    }
                 )
                 FormDivider()
-                EditableField("Breed", breed, { breed = it })
-                FormDivider()
                 SelectionField(
+                    label = "Breed",
+                    value = selectedBreed,
+                    options = breedOptions + OTHER_BREED,
+                    onValueChange = { selected ->
+                        breed = if (selected == OTHER_BREED) "" else selected
+                    }
+                )
+                if (selectedBreed == OTHER_BREED) {
+                    FormDivider()
+                    EditableField("Other breed", breed, { breed = it })
+                }
+                FormDivider()
+                DateSelectionField(
                     label = "Birth date",
-                    value = birthDate,
-                    options = listOf("May 12, 2023", "Apr 03, 2022", "Jan 18, 2021"),
-                    onValueChange = { birthDate = it },
-                    trailing = { CalendarIcon(Modifier.size(18.dp), Ink) }
+                    valueEpochMinutes = parseDisplayDateLabel(birthDate),
+                    onValueChange = { birthDate = formatDisplayDateLabel(it) }
                 )
                 FormDivider()
                 SelectionField(
@@ -628,13 +634,15 @@ internal fun EditPetScreen(
                 FormDivider()
                 Row(Modifier.fillMaxWidth()) {
                     EditableField("Weight", currentWeight, { currentWeight = it }, modifier = Modifier.weight(1f))
-                    Box(Modifier.width(1.dp).height(64.dp).background(Line))
+                    Box(Modifier.width(1.dp).height(50.dp).background(Line))
                     SelectionField(
                         label = "Unit",
                         value = weightUnit.displayLabel(),
                         options = WeightUnit.entries.map { it.displayLabel() },
                         onValueChange = { selected -> weightUnit = WeightUnit.entries.first { it.displayLabel() == selected } },
-                        modifier = Modifier.weight(0.78f)
+                        modifier = Modifier
+                            .weight(0.78f)
+                            .padding(start = 12.dp)
                     )
                 }
                 FormDivider()
@@ -753,20 +761,20 @@ internal fun SettingsScreen(
                 )
                 FormDivider()
                 Row(Modifier.fillMaxWidth()) {
-                    SelectionField(
+                    TimeSelectionField(
                         label = "Quiet hours start",
                         value = quietHoursStart,
-                        options = listOf("21:00", "22:00", "23:00"),
                         onValueChange = { quietHoursStart = it },
                         modifier = Modifier.weight(1f)
                     )
-                    Box(Modifier.width(1.dp).height(76.dp).background(Line))
-                    SelectionField(
+                    Box(Modifier.width(1.dp).height(50.dp).background(Line))
+                    TimeSelectionField(
                         label = "Quiet hours end",
                         value = quietHoursEnd,
-                        options = listOf("06:00", "07:00", "08:00"),
                         onValueChange = { quietHoursEnd = it },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 12.dp)
                     )
                 }
             }
@@ -786,6 +794,50 @@ internal fun SettingsScreen(
         }
     }
 }
+
+private const val OTHER_BREED = "Other"
+
+internal fun defaultBreed(species: PetSpecies): String =
+    when (species) {
+        PetSpecies.DOG -> "Mixed breed"
+        PetSpecies.CAT -> "Domestic Shorthair"
+    }
+
+internal fun petBreedOptions(species: PetSpecies): List<String> =
+    when (species) {
+        PetSpecies.DOG -> listOf(
+            "Mixed breed",
+            "Labrador Retriever",
+            "Golden Retriever",
+            "German Shepherd",
+            "French Bulldog",
+            "Bulldog",
+            "Poodle",
+            "Beagle",
+            "Rottweiler",
+            "Dachshund",
+            "Yorkshire Terrier",
+            "Chihuahua",
+            "Border Collie",
+            "Shih Tzu",
+            "Cocker Spaniel",
+            "Siberian Husky"
+        )
+        PetSpecies.CAT -> listOf(
+            "Domestic Shorthair",
+            "Domestic Longhair",
+            "British Shorthair",
+            "Maine Coon",
+            "Ragdoll",
+            "Siamese",
+            "Persian",
+            "Bengal",
+            "Sphynx",
+            "Scottish Fold",
+            "Russian Blue",
+            "Norwegian Forest Cat"
+        )
+    }
 
 @Composable
 internal fun SettingsActionRow(title: String, subtitle: String, divider: Boolean = true, onClick: (() -> Unit)? = null) {

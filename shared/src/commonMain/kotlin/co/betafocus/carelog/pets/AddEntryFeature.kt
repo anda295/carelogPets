@@ -50,14 +50,7 @@ data class EntryTypeUi(
 
 fun buildAddEntryViewState(petProfile: PetProfile?): AddEntryViewState =
     AddEntryViewState(
-        pet = petProfile?.takeIf { it.name.isNotBlank() }?.let {
-            HomePetUi(
-                name = it.name,
-                subtitle = "${it.breed.ifBlank { it.species.displayLabel() }} • ${it.ageLabel()}",
-                weightLabel = it.weightLabel(),
-                photoPath = it.photoPath
-            )
-        },
+        pet = petProfile?.takeIf { it.name.isNotBlank() }?.toHomePetUi(),
         entryTypes = listOf(
             EntryTypeUi(EntryType.MEDICATION, "Medication", "Record a dose given", EntryIcon.MEDICATION, EntryAccent.PURPLE),
             EntryTypeUi(EntryType.SYMPTOM, "Symptom", "Add a symptom or sign", EntryIcon.SYMPTOM, EntryAccent.GREEN),

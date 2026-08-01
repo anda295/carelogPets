@@ -159,14 +159,7 @@ fun App(
                 episodes = episodesSnapshot
             )
         }
-        val selectedPetUi = remember(petProfile) {
-            HomePetUi(
-                name = petProfile.name,
-                subtitle = "${petProfile.breed.ifBlank { petProfile.species.displayLabel() }} • ${petProfile.ageLabel()}",
-                weightLabel = petProfile.weightLabel(),
-                photoPath = petProfile.photoPath
-            )
-        }
+        val selectedPetUi = remember(petProfile) { petProfile.toHomePetUi() }
         val addEntryViewState = remember(petProfile) {
             buildAddEntryViewState(petProfile)
         }
@@ -567,12 +560,7 @@ fun App(
                 onSave = saveEpisode
             )
             CareLogScreen.AddMedication -> MedicationRecordScreen(
-                pet = HomePetUi(
-                    name = petProfile.name,
-                    subtitle = "${petProfile.breed.ifBlank { petProfile.species.displayLabel() }} • ${petProfile.ageLabel()}",
-                    weightLabel = petProfile.weightLabel(),
-                    photoPath = petProfile.photoPath
-                ),
+                pet = petProfile.toHomePetUi(),
                 settings = appSettings,
                 initialRecord = editingMedicationRecord,
                 onPickPhoto = entryPhotoPicker,

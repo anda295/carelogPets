@@ -69,6 +69,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlin.time.Clock
+
+private object HomeDimensions {
+    val ScreenHorizontalPadding = 18.dp
+    val SectionSpacing = 18.dp
+    val CardRadius = 24.dp
+    val CompactCardRadius = 18.dp
+    val CardPadding = 16.dp
+    val HealthRowHeight = 68.dp
+    val IconContainerSize = 42.dp
+}
+
 @Composable
 internal fun CareLogHome(
     viewState: HomeViewState,
@@ -89,30 +100,27 @@ internal fun CareLogHome(
             .safeContentPadding()
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 18.dp)
+            modifier = Modifier.fillMaxSize()
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
+                    .padding(horizontal = HomeDimensions.ScreenHorizontalPadding)
             ) {
                 HomeGreetingHeader(
                     greeting = viewState.smartSummary.greeting,
                     onOpenReportsClick = onOpenReportsClick
                 )
                 Spacer(Modifier.height(14.dp))
-                SmartSummaryCard(
+                PetDashboardCard(
                     pet = viewState.selectedPet,
-                    summary = viewState.smartSummary
+                    summary = viewState.smartSummary,
+                    statuses = viewState.dashboardSummary,
+                    onPetClick = onPetClick,
+                    onAddObservationClick = onAddEntryClick
                 )
-                Spacer(Modifier.height(14.dp))
-                PetOverviewCard(
-                    pet = viewState.selectedPet,
-                    onClick = onPetClick
-                )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(HomeDimensions.SectionSpacing))
                 TodayHealthSection(
                     todayHealth = viewState.todayHealth,
                     onViewAll = onOpenHistoryClick
@@ -132,7 +140,7 @@ internal fun CareLogHome(
                         viewState.activeEpisode?.id?.let(onOpenEpisodeClick)
                     }
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(HomeDimensions.SectionSpacing))
                 RecentActivityTimeline(
                     entries = viewState.recentEntries,
                     onViewAll = onOpenHistoryClick,
@@ -194,86 +202,148 @@ internal fun HomeGreetingHeader(
 }
 
 @Composable
-internal fun SmartSummaryCard(
+internal fun PetDashboardCard(
     pet: HomePetUi?,
-    summary: SmartSummaryUi
+    summary: SmartSummaryUi,
+    statuses: List<HomeDashboardStatusUi>,
+    onPetClick: () -> Unit,
+    onAddObservationClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFFF7F4FF),
-        border = BorderStroke(1.dp, Color(0xFFEAE2FF))
+        shape = RoundedCornerShape(HomeDimensions.CardRadius),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color(0xFFE2D8FF))
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(104.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFFF4EEFF), Color(0xFFF8F5FF)))),
-                contentAlignment = Alignment.Center
-            ) {
-                PetAvatar(pet?.photoPath.orEmpty(), Modifier.size(90.dp))
-                if (pet != null) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(7.dp)
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color.White),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("♥", color = PurpleDark, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Text(
-                        text = summary.title,
-                        color = Ink,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 22.sp,
-                        letterSpacing = 0.sp,
-                        modifier = Modifier.weight(1f)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFFF8F5FF), Color(0xFFF1EAFF), Color(0xFFFBF9FF))
                     )
-                    Text("✦", color = PurpleDark, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
-                }
-                Spacer(Modifier.height(8.dp))
-                summary.bullets.forEach { bullet ->
-                    SummaryBulletRow(bullet)
-                    Spacer(Modifier.height(6.dp))
-                }
-                summary.footer?.let { footer ->
-                    Spacer(Modifier.height(6.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE8E0FB)))
-                    Spacer(Modifier.height(8.dp))
+                )
+                .padding(HomeDimensions.CardPadding)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onPetClick)
+                    .semantics { contentDescription = "Open pet profile" },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PetAvatar(pet?.photoPath.orEmpty(), Modifier.size(78.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFF0EAFF)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("✦", color = PurpleDark, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
-                        }
-                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = footer,
-                            color = PurpleDark,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.sp
+                            text = pet?.name ?: "Add your first pet",
+                            color = Ink,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                     }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = pet?.breedLabel?.ifBlank { pet.subtitle.substringBefore(" •") }
+                            ?: "Create a pet profile to start tracking care",
+                        color = Muted,
+                        fontSize = 13.sp,
+                        lineHeight = 15.sp,
+                        letterSpacing = 0.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (pet != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PetDashboardMetric(
+                                value = pet.weightLabel,
+                                icon = { WeightIcon(Modifier.size(15.dp)) },
+                                modifier = Modifier
+                            )
+                            PetDashboardMetric(
+                                value = pet.birthDateLabel.ifBlank { "Not set" },
+                                icon = { CakeIcon(Modifier.size(15.dp), PurpleDark) },
+                                modifier = Modifier
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.78f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MoreIcon(Modifier.size(20.dp), PurpleDark)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    ChevronRightIcon(Modifier.size(16.dp), PurpleDark)
+                }
+            }
+
+            Spacer(Modifier.height(13.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE2DAF5)))
+            Spacer(Modifier.height(12.dp))
+
+            Text("Today's summary", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+            Spacer(Modifier.height(10.dp))
+            if (pet == null) {
+                HomePrimaryAction(
+                    label = "Add pet",
+                    onClick = onPetClick,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(Modifier.weight(2.2f)) {
+                        statuses.take(3).forEachIndexed { index, status ->
+                            DashboardStatusItem(status = status, modifier = Modifier.weight(1f))
+                            if (index < statuses.take(3).lastIndex) {
+                                Box(Modifier.width(1.dp).height(58.dp).background(Color(0xFFDDD5F0)))
+                            }
+                        }
+                    }
+                    Box(Modifier.width(1.dp).height(58.dp).background(Color(0xFFDDD5F0)))
+                    HomePrimaryAction(
+                        label = "Add\nobservation",
+                        onClick = onAddObservationClick,
+                        modifier = Modifier.weight(0.9f)
+                    )
+                }
+            }
+
+            summary.footer?.let { footer ->
+                Spacer(Modifier.height(11.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE2DAF5)))
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HeartIcon(Modifier.size(14.dp), PurpleDark)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = footer,
+                        color = PurpleDark,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        letterSpacing = 0.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -281,17 +351,87 @@ internal fun SmartSummaryCard(
 }
 
 @Composable
-internal fun SummaryBulletRow(bullet: SmartSummaryBulletUi) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SummaryBulletIcon(bullet.icon)
-        Spacer(Modifier.width(10.dp))
+private fun PetDashboardMetric(
+    value: String,
+    icon: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.height(36.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White.copy(alpha = 0.7f)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            icon()
+            Spacer(Modifier.width(4.dp))
+            Text(
+                value,
+                color = Ink,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun DashboardStatusItem(status: HomeDashboardStatusUi, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(horizontal = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SummaryBulletIcon(status.icon)
+        Spacer(Modifier.height(5.dp))
         Text(
-            text = bullet.text,
-            color = Color(0xFF39405F),
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
+            text = status.text,
+            color = Ink,
+            fontSize = 9.sp,
+            lineHeight = 12.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
             letterSpacing = 0.sp
         )
+    }
+}
+
+@Composable
+private fun HomePrimaryAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 54.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.horizontalGradient(listOf(PurpleDark, Color(0xFF5E35F2))))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                PlusIcon(Modifier.size(13.dp), PurpleDark)
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                label,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.sp,
+                lineHeight = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -313,73 +453,41 @@ internal fun SummaryBulletIcon(icon: SummaryIcon) {
         contentAlignment = Alignment.Center
     ) {
         when (icon) {
-            SummaryIcon.CHECK -> Text("✓", color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+            SummaryIcon.CHECK -> Canvas(Modifier.size(12.dp)) {
+                val strokeWidth = 2.dp.toPx()
+                drawLine(
+                    color = tint,
+                    start = Offset(size.width * 0.18f, size.height * 0.52f),
+                    end = Offset(size.width * 0.42f, size.height * 0.74f),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = tint,
+                    start = Offset(size.width * 0.42f, size.height * 0.74f),
+                    end = Offset(size.width * 0.84f, size.height * 0.27f),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round
+                )
+            }
             SummaryIcon.CALENDAR -> CalendarIcon(Modifier.size(12.dp), tint)
             SummaryIcon.APPETITE -> AppetiteNormalIcon(Modifier.size(12.dp), tint)
-            SummaryIcon.WARNING -> Text("!", color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+            SummaryIcon.WARNING -> Canvas(Modifier.size(12.dp)) {
+                drawLine(
+                    color = tint,
+                    start = Offset(size.width * 0.5f, size.height * 0.18f),
+                    end = Offset(size.width * 0.5f, size.height * 0.62f),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawCircle(
+                    color = tint,
+                    radius = 1.25.dp.toPx(),
+                    center = Offset(size.width * 0.5f, size.height * 0.82f)
+                )
+            }
             SummaryIcon.MEDICATION -> CapsuleIcon(Modifier.size(12.dp))
             SummaryIcon.NOTE -> NoteIcon(Modifier.size(12.dp))
-        }
-    }
-}
-
-@Composable
-internal fun PetOverviewCard(
-    pet: HomePetUi?,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFF0ECF8))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PetAvatar(pet?.photoPath.orEmpty(), Modifier.size(58.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = pet?.name ?: "Add your first pet",
-                        color = Ink,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.sp
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    DownChevronIcon(Modifier.size(13.dp), PurpleDark)
-                }
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = pet?.subtitle ?: "Track symptoms, medications and episodes",
-                    color = Muted,
-                    fontSize = 13.sp,
-                    letterSpacing = 0.sp
-                )
-                if (pet != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(Color(0xFFF5F0FF))
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CalendarIcon(Modifier.size(12.dp), PurpleDark)
-                            Spacer(Modifier.width(6.dp))
-                            Text(pet.weightLabel, color = PurpleDark, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
-                        }
-                    }
-                }
-            }
-            ChevronRightIcon(Modifier.size(18.dp), PurpleDark)
         }
     }
 }
@@ -389,10 +497,6 @@ internal fun TodayHealthSection(
     todayHealth: TodayHealthUi,
     onViewAll: () -> Unit
 ) {
-    val noEntries = todayHealth.medicationCount == 0 &&
-        todayHealth.appetiteLabel == null &&
-        todayHealth.stoolLabel == null &&
-        (todayHealth.vomitingLabel == null || todayHealth.vomitingLabel == "None")
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Today's health", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
@@ -409,92 +513,127 @@ internal fun TodayHealthSection(
             ChevronRightIcon(Modifier.size(14.dp), PurpleDark)
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TodayHealthTile(
-                modifier = Modifier.weight(1f),
-                icon = { CapsuleIcon(Modifier.size(18.dp)) },
-                accent = PurpleDark,
-                value = todayHealth.medicationCount.toString(),
-                label = "Medications",
-                detail = "today"
-            )
-            TodayHealthTile(
-                modifier = Modifier.weight(1f),
-                icon = { AppetiteNormalIcon(Modifier.size(18.dp), Color(0xFF43BC6C)) },
-                accent = Color(0xFF43BC6C),
-                value = todayHealth.appetiteLabel ?: "Not recorded",
-                label = "Appetite",
-                detail = "latest"
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TodayHealthTile(
-                modifier = Modifier.weight(1f),
-                icon = { StoolStateIcon(Modifier.size(18.dp), Color(0xFF9A6A38)) },
-                accent = Color(0xFF9A6A38),
-                value = todayHealth.stoolLabel ?: "Not recorded",
-                label = "Stool",
-                detail = "latest"
-            )
-            TodayHealthTile(
-                modifier = Modifier.weight(1f),
-                icon = { VomitIcon(Modifier.size(18.dp)) },
-                accent = Color(0xFFF06D98),
-                value = todayHealth.vomitingLabel ?: "Not recorded",
-                label = "Vomiting",
-                detail = "latest"
-            )
-        }
-        if (noEntries) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "No entries today yet. Add a symptom, medication, or note to start today's timeline.",
-                color = Muted,
-                fontSize = 12.sp,
-                letterSpacing = 0.sp
-            )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(HomeDimensions.CompactCardRadius),
+            color = Color.White,
+            border = BorderStroke(1.dp, Color(0xFFF0ECF8))
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                HealthMetricRow(
+                    value = todayHealth.medicationCount.toString(),
+                    label = "Medications",
+                    supportingText = "today",
+                    accent = PurpleDark,
+                    showDivider = true,
+                    onClick = onViewAll,
+                    icon = { CapsuleIcon(Modifier.size(18.dp)) }
+                )
+                HealthMetricRow(
+                    value = todayHealth.appetiteLabel ?: "Not recorded",
+                    label = "Appetite",
+                    supportingText = "latest",
+                    accent = Color(0xFF32B866),
+                    showDivider = true,
+                    onClick = onViewAll,
+                    icon = { AppetiteNormalIcon(Modifier.size(18.dp), Color(0xFF32B866)) }
+                )
+                HealthMetricRow(
+                    value = todayHealth.stoolLabel ?: "Not recorded",
+                    label = "Stool",
+                    supportingText = "latest",
+                    accent = Color(0xFFA36624),
+                    showDivider = true,
+                    onClick = onViewAll,
+                    icon = { StoolStateIcon(Modifier.size(18.dp), Color(0xFFA36624)) }
+                )
+                HealthMetricRow(
+                    value = todayHealth.vomitingLabel ?: "Not recorded",
+                    label = "Vomiting",
+                    supportingText = "latest",
+                    accent = Color(0xFFF0548D),
+                    showDivider = false,
+                    onClick = onViewAll,
+                    icon = { VomitIcon(Modifier.size(18.dp)) }
+                )
+            }
         }
     }
 }
 
 @Composable
-internal fun TodayHealthTile(
-    modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
-    accent: Color,
+internal fun HealthMetricRow(
     value: String,
     label: String,
-    detail: String
+    supportingText: String,
+    accent: Color,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
 ) {
-    Surface(
-        modifier = modifier.heightIn(min = 112.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFF0ECF8))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .heightIn(min = HomeDimensions.HealthRowHeight)
+                .padding(horizontal = HomeDimensions.CardPadding, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(HomeDimensions.IconContainerSize)
                     .clip(CircleShape)
                     .background(accent.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 icon()
             }
-            Spacer(Modifier.height(8.dp))
-            Text(value, color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, letterSpacing = 0.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-            Text(label, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp, maxLines = 1, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(2.dp))
-            Text(detail, color = Muted, fontSize = 11.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = value,
+                        color = accent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = label,
+                        color = Ink,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = supportingText,
+                    color = Muted,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.sp
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            ChevronRightIcon(Modifier.size(16.dp), Muted)
+        }
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 70.dp)
+                    .height(1.dp)
+                    .background(Color(0xFFF0ECF8))
+            )
         }
     }
 }
@@ -564,46 +703,50 @@ internal fun EpisodeStatusCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = if (episode != null) onOpenEpisodeClick else onStartEpisodeClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(HomeDimensions.CompactCardRadius),
         color = Color(0xFFF7FFF9),
         border = BorderStroke(1.dp, Color(0xFFE2F3E7))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFE6F8EB)),
                 contentAlignment = Alignment.Center
             ) {
                 if (episode != null) {
-                    AppetiteNormalIcon(Modifier.size(20.dp), Color(0xFF43BC6C))
+                    AppetiteNormalIcon(Modifier.size(18.dp), Color(0xFF43BC6C))
                 } else {
-                    PlusIcon(Modifier.size(20.dp), Color(0xFF43BC6C))
+                    PlusIcon(Modifier.size(18.dp), Color(0xFF43BC6C))
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = episode?.title ?: "No active episode",
                     color = Ink,
-                    fontSize = 18.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.sp
+                    letterSpacing = 0.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = episode?.let { "Started ${it.startedAtLabel} • ${it.dayLabel}" }
-                        ?: "Start an episode to track symptoms, treatments or observations.",
+                        ?: "Track related symptoms and care.",
                     color = Muted,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    letterSpacing = 0.sp
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    letterSpacing = 0.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (episode != null) {
@@ -613,9 +756,9 @@ internal fun EpisodeStatusCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFFE4F7EA))
-                        .padding(horizontal = 16.dp, vertical = 11.dp)
+                        .padding(horizontal = 13.dp, vertical = 10.dp)
                 ) {
-                    Text("Start episode", color = Color(0xFF2C9E56), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+                    Text("Start episode", color = Color(0xFF2C9E56), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
                 }
             }
         }
@@ -683,7 +826,7 @@ internal fun RecentActivityRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -697,7 +840,7 @@ internal fun RecentActivityRow(
         Box(
             modifier = Modifier
                 .width(20.dp)
-                .height(48.dp),
+                .height(44.dp),
             contentAlignment = Alignment.Center
         ) {
             if (showDivider) {
@@ -733,7 +876,7 @@ internal fun RecentActivityRow(
         Column(Modifier.weight(1f)) {
             Text(entry.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
             Spacer(Modifier.height(2.dp))
-            Text(entry.subtitle, color = Muted, fontSize = 13.sp, letterSpacing = 0.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(entry.subtitle, color = Muted, fontSize = 12.sp, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         ChevronRightIcon(Modifier.size(16.dp), Muted)
@@ -900,5 +1043,83 @@ internal fun HomeSymptomsTodayPreview() {
         onOpenHistoryClick = {},
         onOpenReportsClick = {},
         onOpenProfileClick = {}
+    )
+}
+
+@Preview
+@Composable
+internal fun HomeNoEntriesPreview() {
+    CareLogHome(
+        viewState = previewHomeHealthyState().copy(
+            todayHealth = TodayHealthUi(
+                medicationCount = 0,
+                appetiteLabel = null,
+                stoolLabel = null,
+                vomitingLabel = "None"
+            ),
+            nextMedication = null,
+            recentEntries = emptyList(),
+            dashboardSummary = listOf(
+                HomeDashboardStatusUi(SummaryIcon.CHECK, "No active episodes"),
+                HomeDashboardStatusUi(SummaryIcon.CHECK, "No medication due today"),
+                HomeDashboardStatusUi(SummaryIcon.WARNING, "Appetite not recorded")
+            )
+        ),
+        onAddEntryClick = {},
+        onPetClick = {},
+        onStartEpisodeClick = {},
+        onOpenEpisodeClick = {},
+        onOpenEntryClick = {},
+        onMarkMedicationGiven = {},
+        onOpenHistoryClick = {},
+        onOpenReportsClick = {},
+        onOpenProfileClick = {}
+    )
+}
+
+@Preview
+@Composable
+internal fun HomeLongPetNamePreview() {
+    CareLogHome(
+        viewState = previewHomeHealthyState().copy(
+            selectedPet = previewHomeHealthyState().selectedPet?.copy(
+                name = "Ema Alexandra von CareLog",
+                breedLabel = "Golden Retriever and Labrador mix",
+                birthDateLabel = "Not set"
+            )
+        ),
+        onAddEntryClick = {},
+        onPetClick = {},
+        onStartEpisodeClick = {},
+        onOpenEpisodeClick = {},
+        onOpenEntryClick = {},
+        onMarkMedicationGiven = {},
+        onOpenHistoryClick = {},
+        onOpenReportsClick = {},
+        onOpenProfileClick = {}
+    )
+}
+
+@Preview
+@Composable
+internal fun HealthMetricGroupPreview() {
+    TodayHealthSection(
+        todayHealth = previewHomeHealthyState().todayHealth,
+        onViewAll = {}
+    )
+}
+
+@Preview
+@Composable
+internal fun PetSummaryCardMissingMetadataPreview() {
+    PetDashboardCard(
+        pet = previewHomeHealthyState().selectedPet?.copy(
+            weightLabel = "Not set",
+            birthDateLabel = "Not set"
+        ),
+        summary = previewHomeHealthyState().smartSummary,
+        statuses = previewHomeHealthyState().dashboardSummary,
+        onPetClick = {},
+        onAddObservationClick = {}
     )
 }

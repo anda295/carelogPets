@@ -514,7 +514,7 @@ internal fun WeightRecordScreen(pet: HomePetUi, initialRecord: CareRecord? = nul
                 Box(
                     modifier = Modifier
                         .width(1.dp)
-                        .height(76.dp)
+                        .height(50.dp)
                         .background(Line)
                 )
                 SelectionField(
@@ -522,7 +522,9 @@ internal fun WeightRecordScreen(pet: HomePetUi, initialRecord: CareRecord? = nul
                     value = unit,
                     options = listOf("kg", "lb"),
                     onValueChange = { unit = it },
-                    modifier = Modifier.weight(0.78f)
+                    modifier = Modifier
+                        .weight(0.78f)
+                        .padding(start = 12.dp)
                 )
             }
             FormDivider()
@@ -591,7 +593,7 @@ internal fun TemperatureRecordScreen(pet: HomePetUi, initialRecord: CareRecord? 
                 Box(
                     modifier = Modifier
                         .width(1.dp)
-                        .height(76.dp)
+                        .height(50.dp)
                         .background(Line)
                 )
                 SelectionField(
@@ -599,7 +601,9 @@ internal fun TemperatureRecordScreen(pet: HomePetUi, initialRecord: CareRecord? 
                     value = unit,
                     options = listOf("°C", "°F"),
                     onValueChange = { unit = it },
-                    modifier = Modifier.weight(0.78f)
+                    modifier = Modifier
+                        .weight(0.78f)
+                        .padding(start = 12.dp)
                 )
             }
             FormDivider()
@@ -739,14 +743,8 @@ internal fun RecordFormScreen(
                 onSave = onSave
             )
             Spacer(Modifier.height(14.dp))
-            AddEntryPetCard(
-                pet = pet,
-                onClick = {},
-                onAddPet = {}
-            )
-            Spacer(Modifier.height(18.dp))
             MedicationSectionTitle(sectionTitle)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             content()
             Spacer(Modifier.height(24.dp))
         }
@@ -816,14 +814,14 @@ internal fun RecordFormCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFF0ECF8))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp)
         ) {
             content()
         }

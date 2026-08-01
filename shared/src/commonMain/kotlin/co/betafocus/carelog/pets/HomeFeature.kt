@@ -6,7 +6,25 @@ data class HomePetUi(
     val name: String,
     val subtitle: String,
     val weightLabel: String,
-    val photoPath: String
+    val photoPath: String,
+    val genderLabel: String = "",
+    val breedLabel: String = "",
+    val birthDateLabel: String = ""
+)
+
+internal fun PetProfile.toHomePetUi(): HomePetUi = HomePetUi(
+    name = name,
+    subtitle = "${breed.ifBlank { species.displayLabel() }} • ${ageLabel()}",
+    weightLabel = weightLabel(),
+    photoPath = photoPath,
+    genderLabel = sex.displayLabel(),
+    breedLabel = breed.ifBlank { species.displayLabel() },
+    birthDateLabel = birthDate.ifBlank { "Not set" }
+)
+
+data class HomeDashboardStatusUi(
+    val icon: SummaryIcon,
+    val text: String
 )
 
 data class SmartSummaryUi(
@@ -68,6 +86,7 @@ data class HomeViewState(
     val nextMedication: NextMedicationUi?,
     val activeEpisode: EpisodeUi?,
     val recentEntries: List<EntryUi>,
+    val dashboardSummary: List<HomeDashboardStatusUi> = emptyList(),
     val isLoading: Boolean = false
 )
 
@@ -116,14 +135,7 @@ fun buildHomeViewState(
     val sortedMedicationRecords = medicationRecords.sortedByDescending { it.occurredAtEpochMinutes }
     val recordsForToday = sortedCareRecords.filter { epochDay(it.occurredAtEpochMinutes) == currentEpochDay }
 
-    val selectedPet = petProfile.takeIf { it.name.isNotBlank() }?.let {
-        HomePetUi(
-            name = it.name,
-            subtitle = "${it.breed.ifBlank { it.species.displayLabel() }} • ${it.ageLabel()}",
-            weightLabel = it.weightLabel(),
-            photoPath = it.photoPath
-        )
-    }
+    val selectedPet = petProfile.takeIf { it.name.isNotBlank() }?.toHomePetUi()
 
     val activeEpisode = episodes
         .sortedByDescending { it.startEpochMinutes }
@@ -192,9 +204,36 @@ fun buildHomeViewState(
         ),
         nextMedication = nextMedication,
         activeEpisode = activeEpisode,
-        recentEntries = sortedCareRecords.take(5).map { record -> record.toHomeEntryUi() }
+        recentEntries = sortedCareRecords.take(5).map { record -> record.toHomeEntryUi() },
+        dashboardSummary = buildDashboardSummary(
+            activeEpisode = activeEpisode,
+            nextMedication = nextMedication,
+            appetiteLabel = appetiteLabel
+        )
     )
 }
+
+private fun buildDashboardSummary(
+    activeEpisode: EpisodeUi?,
+    nextMedication: NextMedicationUi?,
+    appetiteLabel: String?
+): List<HomeDashboardStatusUi> = listOf(
+    if (activeEpisode == null) {
+        HomeDashboardStatusUi(SummaryIcon.CHECK, "No active episodes")
+    } else {
+        HomeDashboardStatusUi(SummaryIcon.WARNING, "${activeEpisode.title} • ${activeEpisode.dayLabel}")
+    },
+    if (nextMedication == null) {
+        HomeDashboardStatusUi(SummaryIcon.CHECK, "No medication due today")
+    } else {
+        HomeDashboardStatusUi(SummaryIcon.MEDICATION, "Next dose ${nextMedication.dueAtLabel}")
+    },
+    if (appetiteLabel.isNullOrBlank()) {
+        HomeDashboardStatusUi(SummaryIcon.WARNING, "Appetite not recorded")
+    } else {
+        HomeDashboardStatusUi(SummaryIcon.APPETITE, "Appetite $appetiteLabel")
+    }
+)
 
 private val homeSummarySymptomTypes = setOf(
     CareRecordType.Symptom,
@@ -243,7 +282,7 @@ private fun buildSmartSummary(
             greeting = greeting,
             title = "${pet.name} has an active episode",
             bullets = bullets,
-            footer = "Keep tracking changes so the vet report stays accurate."
+            footer = "Keep an eye on changes and keep tracking so the vet report stays accurate."
         )
     }
 
@@ -259,7 +298,7 @@ private fun buildSmartSummary(
             greeting = greeting,
             title = "Keep an eye on ${pet.name}",
             bullets = bullets,
-            footer = "Add notes as things change."
+            footer = "Keep an eye on ${pet.name} and add notes as things change."
         )
     }
 
@@ -284,7 +323,7 @@ private fun buildSmartSummary(
         footer = if (hasNormalObservation) {
             "Keep it up! You're doing a great job caring for ${pet.name}."
         } else {
-            "Add a quick observation when you notice a change."
+            "You're doing a great job caring for ${pet.name}. Add an observation when you notice a change."
         }
     )
 }
@@ -374,7 +413,10 @@ fun previewHomeHealthyState(): HomeViewState =
             name = "Ema",
             subtitle = "Golden Retriever • 4 years",
             weightLabel = "24.2 LB",
-            photoPath = ""
+            photoPath = "",
+            genderLabel = "Female",
+            breedLabel = "Golden Retriever",
+            birthDateLabel = "May 12, 2022"
         ),
         smartSummary = SmartSummaryUi(
             greeting = "Good morning",
@@ -400,6 +442,11 @@ fun previewHomeHealthyState(): HomeViewState =
             sourceMedicationEntryId = null
         ),
         activeEpisode = null,
+        dashboardSummary = listOf(
+            HomeDashboardStatusUi(SummaryIcon.CHECK, "No active episodes"),
+            HomeDashboardStatusUi(SummaryIcon.MEDICATION, "Next dose Today, 18:00"),
+            HomeDashboardStatusUi(SummaryIcon.APPETITE, "Appetite Good")
+        ),
         recentEntries = listOf(
             EntryUi("1", "11:13", "Appetite", "Ate well", CareRecordType.Appetite),
             EntryUi("2", "09:45", "Stool", "Normal", CareRecordType.Stool),
@@ -418,7 +465,7 @@ fun previewHomeActiveEpisodeState(): HomeViewState =
                 SmartSummaryBulletUi(SummaryIcon.CALENDAR, "Last entry: Stool • Soft"),
                 SmartSummaryBulletUi(SummaryIcon.MEDICATION, "Next medication: Today, 18:00")
             ),
-            footer = "Keep tracking changes so the vet report stays accurate."
+            footer = "Keep an eye on changes and keep tracking so the vet report stays accurate."
         ),
         activeEpisode = EpisodeUi(
             id = "episode-1",
@@ -426,6 +473,11 @@ fun previewHomeActiveEpisodeState(): HomeViewState =
             startedAtLabel = "Jul 7, 2026",
             dayLabel = "Day 3",
             statusLabel = "Active"
+        ),
+        dashboardSummary = listOf(
+            HomeDashboardStatusUi(SummaryIcon.WARNING, "Digestive issues • Day 3"),
+            HomeDashboardStatusUi(SummaryIcon.MEDICATION, "Next dose Today, 18:00"),
+            HomeDashboardStatusUi(SummaryIcon.APPETITE, "Appetite improving")
         )
     )
 
@@ -461,13 +513,18 @@ fun previewHomeSymptomsState(): HomeViewState =
                 SmartSummaryBulletUi(SummaryIcon.WARNING, "Vomiting: Once"),
                 SmartSummaryBulletUi(SummaryIcon.MEDICATION, "Next medication: Today, 18:00")
             ),
-            footer = "Add notes as things change."
+            footer = "Keep an eye on Ema and add notes as things change."
         ),
         todayHealth = TodayHealthUi(
             medicationCount = 1,
             appetiteLabel = "Ate a little",
             stoolLabel = "Soft",
             vomitingLabel = "Once"
+        ),
+        dashboardSummary = listOf(
+            HomeDashboardStatusUi(SummaryIcon.CHECK, "No active episodes"),
+            HomeDashboardStatusUi(SummaryIcon.MEDICATION, "Next dose Today, 18:00"),
+            HomeDashboardStatusUi(SummaryIcon.APPETITE, "Appetite Ate a little")
         ),
         recentEntries = listOf(
             EntryUi("1", "11:13", "Appetite", "Ate a little", CareRecordType.Appetite),

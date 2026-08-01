@@ -160,19 +160,14 @@ internal fun MedicationRecordScreen(
                 }
             )
             Spacer(Modifier.height(14.dp))
-            AddEntryPetCard(
-                pet = pet,
-                onClick = {},
-                onAddPet = {}
-            )
-            Spacer(Modifier.height(18.dp))
             MedicationSectionTitle("Medication details")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             MedicationGroupedCard {
                 EditableField(
                     label = "Medication name",
                     value = medicationName,
-                    onValueChange = { medicationName = it }
+                    onValueChange = { medicationName = it },
+                    placeholder = "e.g. Amoxicillin"
                 )
                 FormDivider()
                 Row(Modifier.fillMaxWidth()) {
@@ -180,15 +175,18 @@ internal fun MedicationRecordScreen(
                         label = "Dose",
                         value = dose,
                         onValueChange = { dose = it },
+                        placeholder = "e.g. 1",
                         modifier = Modifier.weight(1f)
                     )
-                    Box(Modifier.width(1.dp).height(64.dp).background(Line))
+                    Box(Modifier.width(1.dp).height(50.dp).background(Line))
                     SelectionField(
                         label = "Unit",
                         value = unit,
                         options = unitOptions,
                         onValueChange = { unit = it },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 12.dp)
                     )
                 }
                 FormDivider()
@@ -203,6 +201,7 @@ internal fun MedicationRecordScreen(
                     label = "Given by",
                     value = administeredBy,
                     onValueChange = { administeredBy = it },
+                    placeholder = "Select person",
                     trailing = { PersonBadgeIcon(Modifier.size(18.dp)) }
                 )
                 FormDivider()
@@ -213,9 +212,9 @@ internal fun MedicationRecordScreen(
                     onValueChange = { dateTimeEpochMinutes = it }
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             MedicationSectionTitle("Schedule & reminder")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             MedicationGroupedCard {
                 FormToggleField(
                     label = "Reminder",
@@ -250,16 +249,17 @@ internal fun MedicationRecordScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             MedicationSectionTitle("Notes")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             MedicationGroupedCard {
                 EditableField(
                     label = "Notes (optional)",
                     value = note,
                     onValueChange = { note = it.take(200) },
+                    placeholder = "Add notes...",
                     singleLine = false,
-                    minLines = 4
+                    minLines = 2
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -271,9 +271,9 @@ internal fun MedicationRecordScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             MedicationSectionTitle("Photo")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             PhotoPickerRow(
                 photoPath = photoPath,
                 onPickPhoto = onPickPhoto,
@@ -337,14 +337,14 @@ internal fun MedicationSectionTitle(title: String) {
 internal fun MedicationGroupedCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFF0ECF8))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 4.dp),
             content = content
         )
     }
@@ -359,7 +359,7 @@ internal fun MedicationDisplayRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(vertical = 7.dp)
             .alpha(if (enabled) 1f else 0.42f)
     ) {
         Text(label, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
@@ -377,69 +377,64 @@ internal fun EditableField(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     singleLine: Boolean = true,
-    minLines: Int = 1
+    minLines: Int = 1,
+    placeholder: String = ""
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leading != null) {
             Box(
                 modifier = Modifier
                     .width(28.dp)
-                    .height(62.dp),
+                    .height(48.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 leading()
             }
             Spacer(Modifier.width(10.dp))
         }
-        Surface(
+        Row(
             modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(10.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, CardBorder)
+            verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    FormFieldLabel(label)
-                    Spacer(Modifier.height(6.dp))
-                    BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        singleLine = singleLine,
-                        minLines = minLines,
-                        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            color = Ink,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.sp
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = if (singleLine) 22.dp else (minLines * 20).dp),
-                        decorationBox = { innerTextField ->
-                            if (value.isEmpty()) {
-                                FormFieldValue("")
-                            }
-                            innerTextField()
+            Column(modifier = Modifier.weight(1f)) {
+                FormFieldLabel(label)
+                Spacer(Modifier.height(4.dp))
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = singleLine,
+                    minLines = minLines,
+                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Ink,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.sp
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = if (singleLine) 20.dp else (minLines * 18).dp),
+                    decorationBox = { innerTextField ->
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder.ifBlank { defaultEditablePlaceholder(label) },
+                                color = Color(0xFF8A93B1),
+                                fontSize = 14.sp,
+                                letterSpacing = 0.sp
+                            )
                         }
-                    )
-                }
-                if (trailing != null) {
-                    Spacer(Modifier.width(8.dp))
-                    FormFieldTrailingIcon(trailing)
-                }
+                        innerTextField()
+                    }
+                )
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                FormFieldTrailingIcon(trailing)
             }
         }
     }
@@ -460,15 +455,14 @@ internal fun SelectionField(
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leading != null) {
                 Box(
                     modifier = Modifier
                         .width(28.dp)
-                        .height(62.dp)
+                        .height(48.dp)
                         .clickable { expanded = true },
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -542,8 +536,186 @@ internal fun DateTimeSelectionField(
 }
 
 @Composable
+internal fun DateSelectionField(
+    label: String,
+    valueEpochMinutes: Long?,
+    onValueChange: (Long) -> Unit
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    PickerFieldShell(
+        label = label,
+        value = valueEpochMinutes?.let(::formatDisplayDateLabel) ?: "Select date",
+        onClick = { showPicker = true },
+        trailing = { CalendarIcon(Modifier.size(18.dp), Ink) }
+    )
+
+    if (showPicker) {
+        DateTimePickerDialog(
+            initialEpochMinutes = valueEpochMinutes ?: currentEpochMinutes(),
+            includeTime = false,
+            onDismiss = { showPicker = false },
+            onConfirm = {
+                onValueChange(it)
+                showPicker = false
+            }
+        )
+    }
+}
+
+@Composable
+internal fun TimeSelectionField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    PickerFieldShell(
+        label = label,
+        value = value,
+        modifier = modifier,
+        onClick = { showPicker = true },
+        trailing = { ClockIcon(Modifier.size(18.dp), Ink) }
+    )
+
+    if (showPicker) {
+        TimePickerDialog(
+            initialValue = value,
+            onDismiss = { showPicker = false },
+            onConfirm = {
+                onValueChange(it)
+                showPicker = false
+            }
+        )
+    }
+}
+
+@Composable
+internal fun TimePickerDialog(
+    initialValue: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val initialParts = remember(initialValue) {
+        parseDisplayTimeLabel(initialValue)
+            ?: dateTimeParts(currentEpochMinutes()).let { TimeParts(it.hour, it.minute) }
+    }
+    var selectedHour by remember(initialValue) { mutableStateOf(initialParts.hour) }
+    var selectedMinute by remember(initialValue) { mutableStateOf(initialParts.minute) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, CardBorder)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("Select time", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TimeStepperField(
+                        label = "Hour",
+                        value = selectedHour,
+                        onDecrease = { selectedHour = if (selectedHour == 0) 23 else selectedHour - 1 },
+                        onIncrease = { selectedHour = if (selectedHour == 23) 0 else selectedHour + 1 },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TimeStepperField(
+                        label = "Minute",
+                        value = selectedMinute,
+                        onDecrease = { selectedMinute = if (selectedMinute == 0) 59 else selectedMinute - 1 },
+                        onIncrease = { selectedMinute = if (selectedMinute == 59) 0 else selectedMinute + 1 },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, CardBorder, RoundedCornerShape(10.dp))
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Cancel", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Brush.horizontalGradient(listOf(PurpleDark, Color(0xFF735AF0))))
+                            .clickable { onConfirm(formatDisplayTimeLabel(selectedHour, selectedMinute)) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Apply", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TimeStepperField(
+    label: String,
+    value: Int,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.height(64.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+            FormFieldLabel(label)
+            Spacer(Modifier.height(3.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TimeStepButton(symbol = "−", contentDescription = "Decrease $label", onClick = onDecrease)
+                Text(
+                    value.toString().padStart(2, '0'),
+                    color = Ink,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp
+                )
+                TimeStepButton(symbol = "+", contentDescription = "Increase $label", onClick = onIncrease)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeStepButton(symbol: String, contentDescription: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFF5F1FF))
+            .clickable(onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, color = PurpleDark, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+    }
+}
+
+@Composable
 internal fun DateTimePickerDialog(
     initialEpochMinutes: Long,
+    includeTime: Boolean = true,
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit
 ) {
@@ -561,7 +733,9 @@ internal fun DateTimePickerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 640.dp),
             shape = RoundedCornerShape(16.dp),
             color = Color.White,
             border = BorderStroke(1.dp, CardBorder)
@@ -571,9 +745,20 @@ internal fun DateTimePickerDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
-                Text("Select date & time", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
-                Spacer(Modifier.height(14.dp))
-                CalendarMonthHeader(
+                Text(
+                    if (includeTime) "Select date & time" else "Select date",
+                    color = Ink,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.sp
+                )
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = if (includeTime) 510.dp else 390.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Spacer(Modifier.height(14.dp))
+                    CalendarMonthHeader(
                     year = displayYear,
                     month = displayMonth,
                     onPreviousMonth = {
@@ -592,16 +777,16 @@ internal fun DateTimePickerDialog(
                             displayMonth += 1
                         }
                     }
-                )
-                Spacer(Modifier.height(10.dp))
-                CalendarGrid(
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    CalendarGrid(
                     year = displayYear,
                     month = displayMonth,
                     selectedDay = selectedDay,
                     onSelectDay = { selectedDay = it }
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickDateTimeActionChip(
                         label = "Today",
                         modifier = Modifier.weight(1f),
@@ -612,32 +797,42 @@ internal fun DateTimePickerDialog(
                             selectedDay = now.day
                         }
                     )
-                    QuickDateTimeActionChip(
-                        label = "Now",
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            val now = dateTimeParts(currentEpochMinutes())
-                            selectedHour = now.hour
-                            selectedMinute = now.minute
+                    if (includeTime) {
+                        QuickDateTimeActionChip(
+                            label = "Now",
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val now = dateTimeParts(currentEpochMinutes())
+                                selectedHour = now.hour
+                                selectedMinute = now.minute
+                            }
+                        )
+                    }
+                    }
+                    if (includeTime) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            TimeStepperField(
+                                label = "Hour",
+                                value = selectedHour,
+                                onDecrease = { selectedHour = if (selectedHour == 0) 23 else selectedHour - 1 },
+                                onIncrease = { selectedHour = if (selectedHour == 23) 0 else selectedHour + 1 },
+                                modifier = Modifier.weight(1f)
+                            )
+                            TimeStepperField(
+                                label = "Minute",
+                                value = selectedMinute,
+                                onDecrease = { selectedMinute = if (selectedMinute == 0) 59 else selectedMinute - 1 },
+                                onIncrease = { selectedMinute = if (selectedMinute == 59) 0 else selectedMinute + 1 },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SelectionField(
-                        label = "Hour",
-                        value = selectedHour.toString().padStart(2, '0'),
-                        options = (0..23).map { it.toString().padStart(2, '0') },
-                        onValueChange = { selectedHour = it.toIntOrNull() ?: selectedHour },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SelectionField(
-                        label = "Minute",
-                        value = selectedMinute.toString().padStart(2, '0'),
-                        options = (0..59).map { it.toString().padStart(2, '0') },
-                        onValueChange = { selectedMinute = it.toIntOrNull() ?: selectedMinute },
-                        modifier = Modifier.weight(1f)
-                    )
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -666,8 +861,8 @@ internal fun DateTimePickerDialog(
                                             year = displayYear,
                                             month = displayMonth,
                                             day = selectedDay,
-                                            hour = selectedHour,
-                                            minute = selectedMinute
+                                            hour = if (includeTime) selectedHour else 0,
+                                            minute = if (includeTime) selectedMinute else 0
                                         )
                                     )
                                 )
@@ -837,22 +1032,29 @@ internal fun PickerFieldShell(
 ) {
     Surface(
         modifier = modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = 50.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, CardBorder)
+        shape = RoundedCornerShape(0.dp),
+        color = Color.Transparent
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 0.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 FormFieldLabel(label)
-                Spacer(Modifier.height(6.dp))
-                FormFieldValue(value, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = value.ifBlank { defaultFormPlaceholder(label) },
+                    color = if (value.isBlank()) Color(0xFF8A93B1) else Ink,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Spacer(Modifier.width(8.dp))
             FormFieldTrailingIcon(trailing)
@@ -911,12 +1113,12 @@ internal fun FormToggleField(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             FormFieldLabel(label)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             FormFieldValue(value)
         }
         Switch(
@@ -925,3 +1127,13 @@ internal fun FormToggleField(
         )
     }
 }
+
+private fun defaultFormPlaceholder(label: String): String =
+    "Select ${label.lowercase().removeSuffix(" (optional)")}"
+
+private fun defaultEditablePlaceholder(label: String): String =
+    when {
+        label.contains("note", ignoreCase = true) -> "Add notes..."
+        label.contains("given by", ignoreCase = true) -> "Select person"
+        else -> "Enter ${label.lowercase().removeSuffix(" (optional)")}"
+    }

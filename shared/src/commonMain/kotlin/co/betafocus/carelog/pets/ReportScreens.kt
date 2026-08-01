@@ -136,8 +136,8 @@ internal fun ReportsScreen(
                 Column(Modifier.padding(16.dp)) {
                     Text("Top insights", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
                     Spacer(Modifier.height(12.dp))
-                    ReportInsightRow("Vomiting", if (viewState.preview.symptoms.any { it.contains("vom", ignoreCase = true) }) "Observed in this period" else "No vomiting recorded")
-                    ReportInsightRow("Appetite", viewState.preview.symptoms.firstOrNull { it.contains("appetite", ignoreCase = true) } ?: "No appetite concern recorded")
+                    ReportInsightRow("Vomiting", viewState.preview.vomitingInsightLabel)
+                    ReportInsightRow("Appetite", viewState.preview.appetiteInsightLabel)
                     ReportInsightRow("Weight", viewState.preview.weightLabel)
                 }
             }
@@ -236,7 +236,13 @@ internal fun VetReportScreen(
             Spacer(Modifier.height(14.dp))
             ReportSummaryCard(report)
             Spacer(Modifier.height(14.dp))
+            ReportClinicalSnapshotCard(report)
+            Spacer(Modifier.height(14.dp))
             ReportSymptomsCard(report)
+            if (report.measurements.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                ReportMeasurementsCard(report)
+            }
             Spacer(Modifier.height(14.dp))
             ReportMedicationCard(report)
             Spacer(Modifier.height(14.dp))
@@ -346,9 +352,17 @@ internal fun ReportPreviewHeader(report: ReportModel) {
             PetAvatar(report.pet.photoPath, Modifier.size(72.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-            Text(report.pet.name, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(report.pet.name, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(report.pet.breed, color = Muted, fontSize = 15.sp, lineHeight = 19.sp, letterSpacing = 0.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(report.pet.ageLabel, color = Muted, fontSize = 15.sp, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${report.pet.speciesLabel} • ${report.pet.sexLabel} • ${report.pet.ageLabel}",
+                    color = Muted,
+                    fontSize = 13.sp,
+                    letterSpacing = 0.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(report.pet.weightLabel, color = PurpleDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
             }
         }
     }
@@ -376,6 +390,12 @@ internal fun ReportPreviewEpisodeCard(report: ReportModel) {
             Text("Status", color = Muted, fontSize = 12.sp, letterSpacing = 0.sp)
             Spacer(Modifier.height(4.dp))
             Text(report.statusLabel, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+            report.episodeNotes?.let { notes ->
+                Spacer(Modifier.height(12.dp))
+                Text("Episode notes", color = Muted, fontSize = 12.sp, letterSpacing = 0.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(notes, color = Ink, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.sp)
+            }
         }
     }
 }
@@ -393,9 +413,44 @@ internal fun ReportSummaryCard(report: ReportModel) {
             Spacer(Modifier.height(12.dp))
             SummaryRow("Duration", report.durationLabel)
             SummaryRow("Entries", report.entryCountLabel)
-            SummaryRow("Symptoms", report.symptomCountLabel)
+            SummaryRow("Health records", report.symptomCountLabel)
             SummaryRow("Medications", report.medicationCountLabel)
-            SummaryRow("Weight", report.weightLabel, divider = false)
+            SummaryRow("Weight", report.weightLabel)
+            SummaryRow("Generated", report.generatedAtLabel, divider = false)
+        }
+    }
+}
+
+@Composable
+internal fun ReportClinicalSnapshotCard(report: ReportModel) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            ReportCardTitle("Clinical snapshot")
+            Spacer(Modifier.height(12.dp))
+            report.snapshot.forEachIndexed { index, item ->
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Text(item.label, color = Muted, fontSize = 13.sp, modifier = Modifier.width(92.dp), letterSpacing = 0.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text(item.value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+                            item.detail?.let {
+                                Spacer(Modifier.height(2.dp))
+                                Text(it, color = Muted, fontSize = 11.sp, letterSpacing = 0.sp)
+                            }
+                        }
+                    }
+                    if (index != report.snapshot.lastIndex) {
+                        Spacer(Modifier.height(9.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                        Spacer(Modifier.height(9.dp))
+                    }
+                }
+            }
         }
     }
 }
@@ -543,13 +598,90 @@ internal fun ReportSymptomsCard(report: ReportModel) {
         border = BorderStroke(1.dp, CardBorder)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            ReportCardTitle("Symptoms")
+            ReportCardTitle("Symptoms and observations")
             Spacer(Modifier.height(10.dp))
-            if (report.symptoms.isEmpty()) {
-                Text("No symptoms recorded in this period.", color = Muted, fontSize = 13.sp, letterSpacing = 0.sp)
+            if (report.observations.isEmpty()) {
+                Text("No symptoms or observations recorded in this period.", color = Muted, fontSize = 13.sp, letterSpacing = 0.sp)
             } else {
-                report.symptoms.forEachIndexed { index, symptom ->
-                    ReportBulletRow(symptom, divider = index != report.symptoms.lastIndex)
+                report.observations.forEachIndexed { index, observation ->
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(observation.typeLabel, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text(observation.countLabel, color = PurpleDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text("Latest: ${observation.latestValue}", color = Ink, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${observation.firstRecordedLabel} - ${observation.latestRecordedLabel}",
+                            color = Muted,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.sp
+                        )
+                        if (observation.recordedValues.size > 1) {
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                "Recorded values: ${observation.recordedValues.joinToString("; ")}",
+                                color = Muted,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                letterSpacing = 0.sp
+                            )
+                        }
+                        if (index != report.observations.lastIndex) {
+                            Spacer(Modifier.height(11.dp))
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                            Spacer(Modifier.height(11.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ReportMeasurementsCard(report: ReportModel) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            ReportCardTitle("Measurements")
+            Spacer(Modifier.height(10.dp))
+            report.measurements.forEachIndexed { index, measurement ->
+                Column(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(measurement.typeLabel, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(measurement.latestValue, color = PurpleDark, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+                    }
+                    measurement.rangeLabel?.let {
+                        Spacer(Modifier.height(5.dp))
+                        Text("Range: $it", color = Muted, fontSize = 12.sp, letterSpacing = 0.sp)
+                    }
+                    measurement.changeLabel?.let {
+                        Spacer(Modifier.height(3.dp))
+                        Text("Change: $it", color = Muted, fontSize = 12.sp, letterSpacing = 0.sp)
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    measurement.readings.forEach { reading ->
+                        Text(
+                            "${reading.dateLabel}, ${reading.timeLabel}  ${reading.value}",
+                            color = Ink,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            letterSpacing = 0.sp
+                        )
+                    }
+                    if (index != report.measurements.lastIndex) {
+                        Spacer(Modifier.height(11.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                        Spacer(Modifier.height(11.dp))
+                    }
                 }
             }
         }
@@ -599,10 +731,35 @@ internal fun MedicationPreviewRow(summary: ReportMedicationSummary, divider: Boo
     Column(Modifier.fillMaxWidth()) {
         Text(summary.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
         Spacer(Modifier.height(4.dp))
-        Text(summary.doseCountLabel, color = PurpleDark, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
-        summary.schedule.forEach { entry ->
+        Text(
+            "${summary.doseLabel} • ${summary.formLabel} • ${summary.doseCountLabel}",
+            color = PurpleDark,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 18.sp,
+            letterSpacing = 0.sp
+        )
+        Spacer(Modifier.height(6.dp))
+        Text("Given by: ${summary.administeredByLabel}", color = Muted, fontSize = 12.sp, letterSpacing = 0.sp)
+        Text("First: ${summary.firstGivenLabel}", color = Muted, fontSize = 12.sp, letterSpacing = 0.sp)
+        Text("Latest: ${summary.lastGivenLabel}", color = Muted, fontSize = 12.sp, letterSpacing = 0.sp)
+        summary.nextDueLabel?.let {
+            Text("Next due: $it", color = PurpleDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Administration history", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+        summary.administrations.forEach { administration ->
             Spacer(Modifier.height(3.dp))
-            Text(entry, color = Muted, fontSize = 13.sp, letterSpacing = 0.sp)
+            Text(
+                "${administration.dateLabel}, ${administration.timeLabel} • ${administration.administeredBy}",
+                color = Muted,
+                fontSize = 12.sp,
+                letterSpacing = 0.sp
+            )
+        }
+        if (summary.notes.isNotEmpty()) {
+            Spacer(Modifier.height(7.dp))
+            Text("Notes: ${summary.notes.joinToString("; ")}", color = Muted, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.sp)
         }
         if (divider) {
             Spacer(Modifier.height(12.dp))
@@ -667,14 +824,25 @@ internal fun ReportTimelineRow(
             }
         }
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = item.label.ifBlank { "Recorded entry" },
-            color = Ink,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            letterSpacing = 0.sp,
-            modifier = Modifier.weight(1f).padding(bottom = 10.dp)
-        )
+        Column(Modifier.weight(1f).padding(bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(item.typeLabel, color = PurpleDark, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+                if (item.hasPhoto) {
+                    Spacer(Modifier.width(6.dp))
+                    Text("Photo attached", color = Muted, fontSize = 10.sp, letterSpacing = 0.sp)
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(item.title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+            Text(item.detail, color = Ink, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.sp)
+            item.addedBy?.let {
+                Text("Given by $it", color = Muted, fontSize = 11.sp, letterSpacing = 0.sp)
+            }
+            item.note?.let {
+                Spacer(Modifier.height(2.dp))
+                Text("Note: $it", color = Muted, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.sp)
+            }
+        }
     }
 }
 
@@ -693,7 +861,9 @@ internal fun ReportNotesCard(report: ReportModel) {
                 Text("No notes added in this period.", color = Muted, fontSize = 13.sp, letterSpacing = 0.sp)
             }
             report.notes.forEachIndexed { index, note ->
-                Text(note, color = Ink, fontSize = 14.sp, letterSpacing = 0.sp)
+                Text("${note.dateLabel} • ${note.typeLabel}", color = PurpleDark, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+                Spacer(Modifier.height(3.dp))
+                Text(note.text, color = Ink, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.sp)
                 if (index != report.notes.lastIndex) {
                     Spacer(Modifier.height(10.dp))
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Line))

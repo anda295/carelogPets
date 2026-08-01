@@ -414,6 +414,37 @@ internal fun WeightIcon(modifier: Modifier = Modifier) = Canvas(modifier) {
 }
 
 @Composable
+internal fun CakeIcon(modifier: Modifier = Modifier, color: Color) = Canvas(modifier) {
+    val strokeWidth = 2.dp.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(size.width * 0.18f, size.height * 0.48f),
+        size = Size(size.width * 0.64f, size.height * 0.34f),
+        cornerRadius = CornerRadius(size.width * 0.08f),
+        style = Stroke(strokeWidth)
+    )
+    drawLine(
+        color,
+        Offset(size.width * 0.18f, size.height * 0.63f),
+        Offset(size.width * 0.82f, size.height * 0.63f),
+        strokeWidth,
+        StrokeCap.Round
+    )
+    drawLine(
+        color,
+        Offset(size.width * 0.5f, size.height * 0.29f),
+        Offset(size.width * 0.5f, size.height * 0.48f),
+        strokeWidth,
+        StrokeCap.Round
+    )
+    drawCircle(
+        color = color,
+        radius = size.minDimension * 0.07f,
+        center = Offset(size.width * 0.5f, size.height * 0.2f)
+    )
+}
+
+@Composable
 internal fun NoteIcon(modifier: Modifier = Modifier) = Canvas(modifier) {
     val yellow = Color(0xFFF5AF31)
     drawRoundRect(

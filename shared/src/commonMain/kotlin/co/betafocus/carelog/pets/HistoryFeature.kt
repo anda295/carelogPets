@@ -180,7 +180,7 @@ fun buildHistoryViewState(
         filters.matches(it.type, it.occurredAtEpochMinutes, nowEpochMinutes)
     }
     val filteredHistoryEpisodes = historyEpisodes.filter { episode ->
-        episode.records.any { filters.matches(it.type, it.occurredAtEpochMinutes, nowEpochMinutes) }
+        filters.matchesEpisode(episode, nowEpochMinutes)
     }
 
     val items = when (selectedFilter) {
@@ -213,14 +213,7 @@ fun buildHistoryViewState(
     }
 
     return HistoryViewState(
-        pet = petProfile.takeIf { it.name.isNotBlank() }?.let {
-            HomePetUi(
-                name = it.name,
-                subtitle = "${it.breed.ifBlank { breedFallback(it.species) }} • ${it.ageLabel()}",
-                weightLabel = it.weightLabel(),
-                photoPath = it.photoPath
-            )
-        },
+        pet = petProfile.takeIf { it.name.isNotBlank() }?.toHomePetUi(),
         selectedFilter = selectedFilter,
         groups = items.groupBy { historyMonthLabel(it.epochMinutes) }
             .map { (month, monthItems) -> HistoryMonthGroup(monthLabel = month, items = monthItems) },
@@ -244,7 +237,7 @@ fun buildEpisodesViewState(
         filters.matches(CareRecordType.Medication, it.occurredAtEpochMinutes, nowEpochMinutes)
     }
     val filteredHistoryEpisodes = historyEpisodes.filter { episode ->
-        episode.records.any { filters.matches(it.type, it.occurredAtEpochMinutes, nowEpochMinutes) }
+        filters.matchesEpisode(episode, nowEpochMinutes)
     }
         .sortedByDescending { it.startEpochMinutes }
 
@@ -277,19 +270,31 @@ fun buildEpisodesViewState(
     }
 
     return EpisodesViewState(
-        pet = petProfile.takeIf { it.name.isNotBlank() }?.let {
-            HomePetUi(
-                name = it.name,
-                subtitle = "${it.breed.ifBlank { breedFallback(it.species) }} • ${it.ageLabel()}",
-                weightLabel = it.weightLabel(),
-                photoPath = it.photoPath
-            )
-        },
+        pet = petProfile.takeIf { it.name.isNotBlank() }?.toHomePetUi(),
         selectedFilter = selectedFilter,
         activeEpisode = visibleActiveEpisode,
         pastEpisodes = visiblePastEpisodes,
         isEmpty = visibleActiveEpisode == null && visiblePastEpisodes.isEmpty()
     )
+}
+
+private fun HistoryFiltersState.matchesEpisode(
+    episode: HistoryEpisode,
+    anchorEpochMinutes: Long
+): Boolean {
+    if (episode.records.isNotEmpty()) {
+        return episode.records.any {
+            matches(it.type, it.occurredAtEpochMinutes, anchorEpochMinutes)
+        }
+    }
+
+    if (includedTypes != CareRecordType.entries.toSet()) return false
+    return when (period) {
+        HistoryPeriodFilter.LAST_7_DAYS -> episode.startEpochMinutes >= anchorEpochMinutes - (7 * 24 * 60)
+        HistoryPeriodFilter.LAST_30_DAYS -> episode.startEpochMinutes >= anchorEpochMinutes - (30 * 24 * 60)
+        HistoryPeriodFilter.LAST_3_MONTHS -> episode.startEpochMinutes >= anchorEpochMinutes - (90 * 24 * 60)
+        HistoryPeriodFilter.ALL_TIME -> true
+    }
 }
 
 fun inferEpisodeColor(type: CareRecordType) = when (type) {
@@ -427,7 +432,6 @@ private fun HistoryEpisode.toEpisodesEpisodeUi(
         icon = records.firstOrNull()?.type?.episodeIcon() ?: EpisodeIcon.GENERAL,
         summary = if (includeSummary) {
             buildEpisodeSummary(
-                startEpochMinutes = startEpochMinutes,
                 nowEpochMinutes = nowEpochMinutes,
                 careRecords = linkedCareRecords,
                 medicationRecords = linkedMedicationRecords
@@ -464,7 +468,6 @@ private fun HistoryEpisode.linkedMedicationRecords(
 }
 
 private fun buildEpisodeSummary(
-    startEpochMinutes: Long,
     nowEpochMinutes: Long,
     careRecords: List<CareRecord>,
     medicationRecords: List<MedicationRecord>
@@ -484,7 +487,7 @@ private fun buildEpisodeSummary(
     return EpisodeSummaryUi(
         vomitingLabel = formatVomitingSummary(
             latestVomitEpochMinutes = latestVomit?.occurredAtEpochMinutes,
-            startEpochMinutes = startEpochMinutes,
+            vomitingCount = vomitingRecords.size,
             nowEpochMinutes = nowEpochMinutes
         ),
         appetiteLabel = appetiteTrendLabel(appetiteRecords),
@@ -509,15 +512,17 @@ private fun CareRecordType.episodeIcon(): EpisodeIcon =
 
 private fun formatVomitingSummary(
     latestVomitEpochMinutes: Long?,
-    startEpochMinutes: Long,
+    vomitingCount: Int,
     nowEpochMinutes: Long
 ): String {
-    val referenceEpochMinutes = latestVomitEpochMinutes ?: startEpochMinutes
-    val hoursSince = ((nowEpochMinutes - referenceEpochMinutes).coerceAtLeast(0L)) / 60L
+    if (latestVomitEpochMinutes == null || vomitingCount == 0) return "None recorded"
+
+    val hoursSince = ((nowEpochMinutes - latestVomitEpochMinutes).coerceAtLeast(0L)) / 60L
+    val countLabel = "$vomitingCount episode" + if (vomitingCount == 1) "" else "s"
     return when {
-        hoursSince < 1L -> "No episodes recently"
-        hoursSince < 24L -> "None for ${hoursSince}h"
-        else -> "None for ${hoursSince / 24L}d"
+        hoursSince < 1L -> "$countLabel • just now"
+        hoursSince < 24L -> "$countLabel • ${hoursSince}h ago"
+        else -> "$countLabel • ${hoursSince / 24L}d ago"
     }
 }
 

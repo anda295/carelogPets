@@ -38,6 +38,23 @@ data class DateTimeParts(
     val minute: Int
 )
 
+data class TimeParts(
+    val hour: Int,
+    val minute: Int
+)
+
+fun parseDisplayTimeLabel(label: String): TimeParts? {
+    val parts = label.trim().split(":")
+    if (parts.size != 2) return null
+    val hour = parts[0].toIntOrNull() ?: return null
+    val minute = parts[1].toIntOrNull() ?: return null
+    if (hour !in 0..23 || minute !in 0..59) return null
+    return TimeParts(hour, minute)
+}
+
+fun formatDisplayTimeLabel(hour: Int, minute: Int): String =
+    "${hour.pad2()}:${minute.pad2()}"
+
 fun parseDisplayDateTimeLabel(label: String): Long? {
     if (label.isBlank()) return null
     val parts = label.split(",").map(String::trim)
@@ -55,6 +72,24 @@ fun parseDisplayDateTimeLabel(label: String): Long? {
 
     val epochDay = toEpochDay(year, month, day)
     return epochDay * MINUTES_PER_DAY + hour * 60L + minute
+}
+
+fun parseDisplayDateLabel(label: String): Long? {
+    if (label.isBlank()) return null
+    val parts = label.split(",").map(String::trim)
+    if (parts.size != 2) return null
+
+    val dateParts = parts[0].split(" ").filter(String::isNotBlank)
+    if (dateParts.size != 2) return null
+    val month = monthLabels.indexOfFirst {
+        it.equals(dateParts[0], ignoreCase = true) ||
+            it.take(3).equals(dateParts[0].take(3), ignoreCase = true)
+    } + 1
+    val day = dateParts[1].toIntOrNull() ?: return null
+    val year = parts[1].toIntOrNull() ?: return null
+    if (month !in 1..12 || day !in 1..daysInMonth(year, month)) return null
+
+    return toEpochMinutes(DateTimeParts(year, month, day, hour = 0, minute = 0))
 }
 
 fun formatDisplayDateTimeLabel(epochMinutes: Long): String {

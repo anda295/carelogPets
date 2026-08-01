@@ -268,35 +268,74 @@ internal fun AddEntryPetCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                    .background(Color(0xFFFAF7FF))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PetAvatar(pet.photoPath, Modifier.size(48.dp))
+                PetAvatar(pet.photoPath, Modifier.size(58.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(pet.name, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+                        Text(
+                            pet.name,
+                            color = Ink,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Spacer(Modifier.width(6.dp))
                         DownChevronIcon(Modifier.size(13.dp), PurpleDark)
                     }
-                    Spacer(Modifier.height(3.dp))
-                    Text(pet.subtitle, color = Muted, fontSize = 13.sp, letterSpacing = 0.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF5F0FF))
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CalendarIcon(Modifier.size(12.dp), PurpleDark)
-                            Spacer(Modifier.width(6.dp))
-                            Text(pet.weightLabel, color = PurpleDark, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
-                        }
+                        CompactPetInfoChip(
+                            value = pet.weightLabel,
+                            icon = { WeightIcon(Modifier.size(13.dp)) },
+                            modifier = Modifier.weight(0.8f)
+                        )
+                        CompactPetInfoChip(
+                            value = pet.birthDateLabel.ifBlank { "Not set" },
+                            icon = { CakeIcon(Modifier.size(13.dp), PurpleDark) },
+                            modifier = Modifier.weight(1.2f)
+                        )
                     }
                 }
+                Spacer(Modifier.width(8.dp))
+                ChevronRightIcon(Modifier.size(18.dp), Muted)
             }
         }
+    }
+}
+
+@Composable
+internal fun CompactPetInfoChip(
+    value: String,
+    icon: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFF1EBFF))
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        icon()
+        Spacer(Modifier.width(5.dp))
+        Text(
+            value,
+            color = PurpleDark,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

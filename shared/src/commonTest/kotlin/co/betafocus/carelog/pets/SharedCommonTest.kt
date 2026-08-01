@@ -72,6 +72,124 @@ class SharedCommonTest {
     }
 
     @Test
+    fun newlyCreatedEpisodeAppearsInHistoryBeforeItHasEntries() {
+        val episode = Episode(
+            id = "episode-new",
+            title = "Digestive issues",
+            startEpochMinutes = currentEpochMinutes(),
+            endEpochMinutes = null,
+            status = EpisodeStatus.ACTIVE,
+            notes = "",
+            createdAtEpochMinutes = currentEpochMinutes(),
+            updatedAtEpochMinutes = currentEpochMinutes()
+        )
+        val historyEpisodes = buildHistoryEpisodes(emptyList(), listOf(episode))
+
+        val episodesState = buildEpisodesViewState(
+            petProfile = defaultPetProfile(),
+            careRecords = emptyList(),
+            medicationRecords = emptyList(),
+            historyEpisodes = historyEpisodes,
+            filters = HistoryFiltersState(),
+            selectedFilter = EpisodeFilter.ALL
+        )
+        val timelineState = buildHistoryViewState(
+            petProfile = defaultPetProfile(),
+            careRecords = emptyList(),
+            medicationRecords = emptyList(),
+            historyEpisodes = historyEpisodes,
+            filters = HistoryFiltersState(),
+            selectedFilter = HistoryFilter.EPISODES
+        )
+
+        assertEquals(episode.id, episodesState.activeEpisode?.id)
+        assertEquals(episode.id, timelineState.groups.single().items.single().id)
+    }
+
+    @Test
+    fun activeEpisodeSummaryReflectsLinkedVomitingRecords() {
+        val now = currentEpochMinutes()
+        val episode = Episode(
+            id = "episode-vomiting",
+            title = "Digestive issues",
+            startEpochMinutes = now - 120,
+            endEpochMinutes = null,
+            status = EpisodeStatus.ACTIVE,
+            notes = "",
+            createdAtEpochMinutes = now - 120,
+            updatedAtEpochMinutes = now
+        )
+        val vomitingRecord = defaultVomitRecord().copy(
+            id = "vomit-linked",
+            episodeId = episode.id,
+            occurredAtEpochMinutes = now
+        )
+        val historyEpisodes = buildHistoryEpisodes(
+            careRecords = listOf(vomitingRecord),
+            storedEpisodes = listOf(episode)
+        )
+
+        val stateWithVomiting = buildEpisodesViewState(
+            petProfile = defaultPetProfile(),
+            careRecords = listOf(vomitingRecord),
+            medicationRecords = emptyList(),
+            historyEpisodes = historyEpisodes,
+            filters = HistoryFiltersState(),
+            selectedFilter = EpisodeFilter.ALL
+        )
+        val stateWithoutVomiting = buildEpisodesViewState(
+            petProfile = defaultPetProfile(),
+            careRecords = emptyList(),
+            medicationRecords = emptyList(),
+            historyEpisodes = buildHistoryEpisodes(emptyList(), listOf(episode)),
+            filters = HistoryFiltersState(),
+            selectedFilter = EpisodeFilter.ALL
+        )
+
+        assertTrue(stateWithVomiting.activeEpisode?.summary?.vomitingLabel?.startsWith("1 episode") == true)
+        assertEquals("None recorded", stateWithoutVomiting.activeEpisode?.summary?.vomitingLabel)
+    }
+
+    @Test
+    fun reportInsightsUseLinkedRecordTypesAndLatestValues() {
+        val now = currentEpochMinutes()
+        val episode = Episode(
+            id = "episode-report",
+            title = "Digestive issues",
+            startEpochMinutes = now - 120,
+            endEpochMinutes = null,
+            status = EpisodeStatus.ACTIVE,
+            notes = "",
+            createdAtEpochMinutes = now - 120,
+            updatedAtEpochMinutes = now
+        )
+        val vomiting = defaultVomitRecord().copy(
+            id = "vomit-report",
+            episodeId = episode.id,
+            subtitle = "Once • Food",
+            occurredAtEpochMinutes = now - 30
+        )
+        val appetite = defaultAppetiteRecord().copy(
+            id = "appetite-report",
+            episodeId = episode.id,
+            subtitle = "Ate a little",
+            occurredAtEpochMinutes = now
+        )
+
+        val report = buildReportViewState(
+            petProfile = defaultPetProfile(),
+            careRecords = listOf(vomiting, appetite),
+            medicationRecords = emptyList(),
+            episodes = listOf(episode)
+        ).preview
+
+        assertEquals("1 episode recorded", report.vomitingInsightLabel)
+        assertEquals("Ate a little", report.appetiteInsightLabel)
+        assertTrue("Vomiting: Once" in report.symptoms)
+        assertTrue("Appetite: Ate a little" in report.symptoms)
+    }
+
+    @Test
     fun petStatsUsePersistedEpisodesAndCanonicalEntries() {
         val records = listOf(
             defaultMedicationRecord().copy(id = "med-1", occurredAtEpochMinutes = 100).toCareRecord(),
@@ -113,6 +231,21 @@ class SharedCommonTest {
     }
 
     @Test
+    fun homeDashboardMapsPetDetailsAndThreeStatusItems() {
+        val state = buildHomeViewState(
+            petProfile = defaultPetProfile(),
+            careRecords = emptyList(),
+            medicationRecords = emptyList(),
+            episodes = emptyList()
+        )
+
+        assertEquals(defaultPetProfile().sex.displayLabel(), state.selectedPet?.genderLabel)
+        assertEquals(3, state.dashboardSummary.size)
+        assertEquals("No active episodes", state.dashboardSummary.first().text)
+        assertTrue(state.smartSummary.footer?.contains("great job caring") == true)
+    }
+
+    @Test
     fun appSettingsRoundTripPreservesOnboardingState() {
         val settings = AppSettings(hasCompletedOnboarding = true)
 
@@ -134,6 +267,30 @@ class SharedCommonTest {
     }
 
     @Test
+    fun profileBirthDateParserSupportsFullAndAbbreviatedMonthLabels() {
+        val fullMonth = parseDisplayDateLabel("April 3, 2022")
+        val abbreviatedMonth = parseDisplayDateLabel("Apr 03, 2022")
+
+        assertEquals(fullMonth, abbreviatedMonth)
+        assertEquals("April 3, 2022", formatDisplayDateLabel(requireNotNull(abbreviatedMonth)))
+    }
+
+    @Test
+    fun quietHoursSupportAnyValidHourAndMinute() {
+        assertEquals(TimeParts(22, 37), parseDisplayTimeLabel("22:37"))
+        assertEquals("06:05", formatDisplayTimeLabel(6, 5))
+        assertNull(parseDisplayTimeLabel("24:00"))
+    }
+
+    @Test
+    fun breedOptionsFollowSelectedSpeciesAndAllowAUsefulDefault() {
+        assertEquals("Mixed breed", defaultBreed(PetSpecies.DOG))
+        assertTrue("Golden Retriever" in petBreedOptions(PetSpecies.DOG))
+        assertEquals("Domestic Shorthair", defaultBreed(PetSpecies.CAT))
+        assertTrue("Maine Coon" in petBreedOptions(PetSpecies.CAT))
+    }
+
+    @Test
     fun pdfGeneratorProducesPdfBytes() {
         val report = buildReportViewState(
             petProfile = defaultPetProfile(),
@@ -146,12 +303,67 @@ class SharedCommonTest {
         val header = pdf.bytes.decodeToString(startIndex = 0, endIndex = 8)
         val body = pdf.bytes.decodeToString()
 
-        assertEquals("report.pdf", pdf.fileName)
+        assertTrue(pdf.fileName.endsWith("-report.pdf"))
         assertEquals("application/pdf", pdf.mimeType)
         assertTrue(header.startsWith("%PDF-1.4"))
         assertTrue(body.contains("CareLog Pets"))
         assertTrue(body.contains(report.title))
+        assertTrue(body.contains("Owner-recorded observations"))
+        assertTrue(body.contains("Page 1 of"))
         assertTrue(body.contains("xref"))
         assertTrue(body.contains("%%EOF"))
+    }
+
+    @Test
+    fun detailedReportDoesNotTruncateEpisodeRecords() {
+        val now = currentEpochMinutes()
+        val episode = Episode(
+            id = "episode-long-report",
+            title = "Digestive monitoring",
+            startEpochMinutes = now - 20_000,
+            endEpochMinutes = null,
+            status = EpisodeStatus.ACTIVE,
+            notes = "Monitor appetite and hydration.",
+            createdAtEpochMinutes = now - 20_000,
+            updatedAtEpochMinutes = now
+        )
+        val symptoms = (1..12).map { index ->
+            defaultSymptomRecord().copy(
+                id = "symptom-$index",
+                subtitle = "Observation $index • Severity: Medium",
+                note = "Detailed observation note $index with enough text to exercise report wrapping.",
+                occurredAtEpochMinutes = now - (12 - index) * 180L,
+                episodeId = episode.id
+            )
+        }
+        val medications = (1..6).map { index ->
+            defaultMedicationRecord().copy(
+                id = "medication-$index",
+                occurredAtEpochMinutes = now - (6 - index) * 240L,
+                dateTime = formatDisplayDateTimeLabel(now - (6 - index) * 240L),
+                episodeId = episode.id,
+                note = "Dose note $index"
+            )
+        }
+        val allCareRecords = symptoms + medications.map { it.toCareRecord() }
+
+        val report = buildReportViewState(
+            petProfile = defaultPetProfile(),
+            careRecords = allCareRecords,
+            medicationRecords = medications,
+            episodes = listOf(episode)
+        ).preview
+
+        assertEquals(allCareRecords.size, report.timeline.sumOf { it.items.size })
+        assertEquals(12, report.observations.single { it.typeLabel == "Symptom" }.recordedValues.size)
+        assertEquals(6, report.medications.single().administrations.size)
+        assertEquals(allCareRecords.size, report.notes.size)
+
+        val pdfBody = SimplePdfGenerator().generate(report).bytes.decodeToString()
+        val pageCount = Regex("/Type /Page ").findAll(pdfBody).count()
+        assertTrue(pageCount > 5)
+        assertTrue(pdfBody.contains("Observation 12"))
+        assertTrue(pdfBody.contains("Detailed observation note 12"))
+        assertTrue(pdfBody.contains("Page $pageCount of $pageCount"))
     }
 }
